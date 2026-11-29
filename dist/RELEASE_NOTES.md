@@ -1,9 +1,14 @@
 Bedrock Edition style creative inventory for Fabric. **One jar works on both Minecraft 1.21.11 and 26.3.** It picks the right implementation at startup.
 
+### New in 1.0.1
+- Original hand-drawn Bedrock-style textures, in a soft, low-glare palette: panels, title bar, tabs, buttons, slots, search field, scrollbar, group badges, and search, trash and close icons
+- Smaller, quieter +/- group badges
+- New search field look; right-click it to clear it
+
 ### Install
 1. Install [Fabric Loader](https://fabricmc.net/use/) for Minecraft **1.21.11** or **26.3**.
 2. Put **Fabric API** for that version in your `mods` folder.
-3. Put `bedrockcreative-1.0.0+mc1.21.11-26.3.jar` in the same `mods` folder.
+3. Put `bedrockcreative-1.0.1+mc1.21.11-26.3.jar` in the same `mods` folder.
 
 The mod only needs to be on your game, not the server, and works on any server. 1.21.11 needs Java 21+, and 26.3 needs Java 25+ (the game's own requirements).
 
