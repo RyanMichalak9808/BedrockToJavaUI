@@ -1,0 +1,19 @@
+Bedrock Edition style creative inventory for Fabric. **One jar works on both Minecraft 1.21.11 and 26.3.** It picks the right implementation at startup.
+
+### Install
+1. Install [Fabric Loader](https://fabricmc.net/use/) for Minecraft **1.21.11** or **26.3**.
+2. Put **Fabric API** for that version in your `mods` folder.
+3. Put `bedrockcreative-1.0.0+mc1.21.11-26.3.jar` in the same `mods` folder.
+
+The mod only needs to be on your game, not the server, and works on any server. 1.21.11 needs Java 21+, and 26.3 needs Java 25+ (the game's own requirements).
+
+### Features
+- Bedrock's categories (Construction, Equipment, Items, Nature) plus a Search tab.
+- Collapsible item groups that also cover **modded items**. Groups come from item variants, naming patterns (`*_stairs`) and tags (`#minecraft:planks`, `#c:gems`, `#c:ingots`, ...).
+- Items from modded creative tabs are sorted into the matching Bedrock category.
+- Search by name, `@mod` or `#tag`.
+- Equipment, player preview, inventory, hotbar and trash slot side by side, with a status bar naming the hovered item and its mod.
+- **Java** button to switch to the vanilla creative menu, and **B** button there to switch back. The choice is saved in `config/bedrockcreative.properties`.
+
+### Tested
+Automated in-game tests ran against this exact jar in production launches of both 1.21.11 and 26.3 (14/14 checks passed on each). They cover opening the menu, groups, taking items (verified on the server), tag grouping of modded items, search and the Java/Bedrock switch.
