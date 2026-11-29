@@ -1,0 +1,51 @@
+plugins { id 'net.fabricmc.fabric-loom-remap' version "${loom_version}" }
+base { archivesName = "bedrockcreative-1.21.11" }
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	mappings loom.officialMojangMappings()
+	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+}
+def genCore = tasks.register('genCore', Sync) {
+	from('../core/java/dev/bedrockcreative/core')
+	into(layout.buildDirectory.dir('generated/core/dev/bedrockcreative/v1_21_11/core'))
+	filter { String line -> line.replace('dev.bedrockcreative.core', 'dev.bedrockcreative.v1_21_11.core') }
+}
+sourceSets.main.java.srcDir(layout.buildDirectory.dir('generated/core'))
+sourceSets.main.java.srcDir('../shared/java')
+tasks.named('compileJava') { dependsOn genCore }
+tasks.withType(JavaCompile).configureEach { it.options.release = 21; it.options.encoding = 'UTF-8' }
+java { sourceCompatibility = JavaVersion.VERSION_21; targetCompatibility = JavaVersion.VERSION_21 }
+fabricApi {
+	configureTests {
+		createSourceSet = true
+		modId = "bedrockcreative-test"
+		enableGameTests = false
+		enableClientGameTests = true
+		eula = true
+	}
+}
+
+// ---- Production smoke test: runs the merged dist jar (not dev classes) in a real production launch.
+configurations { prodMods { transitive = false } }
+dependencies {
+	prodMods "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+	prodMods "net.fabricmc.fabric-api:fabric-client-gametest-api-v1:4.3.5+bfe9fcf43e"
+}
+def gametestJar = tasks.register("gametestJar", Jar) {
+	from sourceSets.gametest.output
+	archiveClassifier = "gametest"
+}
+tasks.register("remapGametestJar", net.fabricmc.loom.task.RemapJarTask) {
+	dependsOn gametestJar
+	inputFile = gametestJar.flatMap { it.archiveFile }
+	archiveClassifier = "gametest-prod"
+	addNestedDependencies = false
+}
+tasks.register("prodGameTest", net.fabricmc.loom.task.prod.ClientProductionRunTask) {
+	mods.from(configurations.prodMods)
+	mods.from(file("../dist/bedrockcreative-1.0.0+mc1.21.11-26.3.jar"))
+	mods.from(tasks.named("remapGametestJar"))
+	jvmArgs.add("-Dfabric.client.gametest")
+	runDir = layout.projectDirectory.dir("build/prodrun")
+}

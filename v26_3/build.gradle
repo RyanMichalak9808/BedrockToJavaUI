@@ -1,0 +1,45 @@
+plugins { id 'net.fabricmc.fabric-loom' version "${loom_version}" }
+base { archivesName = "bedrockcreative-26.3" }
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+}
+def genCore = tasks.register('genCore', Sync) {
+	from('../core/java/dev/bedrockcreative/core')
+	into(layout.buildDirectory.dir('generated/core/dev/bedrockcreative/v26_3/core'))
+	filter { String line -> line.replace('dev.bedrockcreative.core', 'dev.bedrockcreative.v26_3.core') }
+}
+sourceSets.main.java.srcDir(layout.buildDirectory.dir('generated/core'))
+sourceSets.main.java.srcDir('../shared/java')
+tasks.named('compileJava') { dependsOn genCore }
+tasks.withType(JavaCompile).configureEach { it.options.release = 25; it.options.encoding = 'UTF-8' }
+java { sourceCompatibility = JavaVersion.VERSION_25; targetCompatibility = JavaVersion.VERSION_25 }
+fabricApi {
+	configureTests {
+		createSourceSet = true
+		modId = "bedrockcreative-test"
+		enableGameTests = false
+		enableClientGameTests = true
+		eula = true
+	}
+}
+
+// ---- Production smoke test: runs the merged dist jar (not dev classes) in a real production launch.
+configurations { prodMods { transitive = false } }
+dependencies {
+	prodMods "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+	prodMods "net.fabricmc.fabric-api:fabric-client-gametest-api-v1:6.0.13+131f8d475d"
+}
+def gametestJar = tasks.register("gametestJar", Jar) {
+	from sourceSets.gametest.output
+	archiveClassifier = "gametest"
+}
+
+tasks.register("prodGameTest", net.fabricmc.loom.task.prod.ClientProductionRunTask) {
+	mods.from(configurations.prodMods)
+	mods.from(file("../dist/bedrockcreative-1.0.0+mc1.21.11-26.3.jar"))
+	mods.from(gametestJar)
+	jvmArgs.add("-Dfabric.client.gametest")
+	runDir = layout.projectDirectory.dir("build/prodrun")
+}
