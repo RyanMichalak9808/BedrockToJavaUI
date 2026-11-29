@@ -18,6 +18,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -42,17 +43,32 @@ public abstract class BedrockCreativeScreen extends Screen {
 	private static final int BTN_SELECTED = 0xFFFFFFFF;
 	private static final int BTN_HOVER = 0xFFE4E5E8;
 	private static final int TEXT = 0xFF3F3F3F;
-	private static final int HOVER = 0x80FFFFFF;
+	private static final int HOVER = 0x60FFFFFF;
+	private static final int BOX = 0xFFADADAD;
+	private static final int HEADER_BG = 0xFFB9B9BA;
+	private static final int TEXT_DIM = 0xFF5E5E5E;
+	private static final int TEXT_MOD = 0xFF3B5B9A;
+	private static final int ACCENT = 0xFF4F7FBF;
+	private static final int TRASH = 0xFF9B4A4A;
+	private static final Identifier[] ARMOR_SPRITES = {
+			Identifier.withDefaultNamespace("container/slot/helmet"),
+			Identifier.withDefaultNamespace("container/slot/chestplate"),
+			Identifier.withDefaultNamespace("container/slot/leggings"),
+			Identifier.withDefaultNamespace("container/slot/boots")};
+	private static final Identifier SHIELD_SPRITE = Identifier.withDefaultNamespace("container/slot/shield");
 
 	private static final int PAD = 7;
 	private static final int CELL = 18;
 	private static final int COLS = 9;
 	private static final int SCROLL_W = 8;
-	private static final int LEFT_W = COLS * CELL + 4 + SCROLL_W;
+	private static final int BOX_PAD = 4;
+	private static final int LEFT_W = COLS * CELL + 4 + SCROLL_W + 2 * BOX_PAD;
 	private static final int RIGHT_W = COLS * CELL;
 	private static final int GAP = 10;
-	private static final int TAB_W = 31;
-	private static final int TAB_H = 24;
+	private static final int HEADER = 18;
+	private static final int TAB_W = 34;
+	private static final int TAB_H = 22;
+	private static final int STATUS_H = 12;
 
 	// Remembered for the whole session, like Bedrock.
 	private static Category lastCategory = Category.CONSTRUCTION;
@@ -71,6 +87,9 @@ public abstract class BedrockCreativeScreen extends Screen {
 
 	// layout
 	private int px, py, pw, ph;
+	private int boxX, boxY, boxW, boxH, statusY, tabsY;
+	private int closeX, closeY;
+	private int eqTop;
 	private int gridX, gridY, gridRows;
 	private int sbX, sbY, sbH;
 	private int rx;
@@ -106,7 +125,7 @@ public abstract class BedrockCreativeScreen extends Screen {
 		layout();
 
 		String old = search == null ? "" : search.getValue();
-		search = new EditBox(font, gridX + 1, py + PAD + TAB_H + 5, LEFT_W - 2, 14, Component.literal("Search"));
+		search = new EditBox(font, boxX + BOX_PAD + 1, boxY + 16, boxW - 2 * BOX_PAD - 2, 14, Component.literal("Search"));
 		search.setMaxLength(64);
 		search.setValue(old);
 		search.setHint(Component.literal("Search " + category.title + "...").withStyle(ChatFormatting.GRAY));
@@ -118,23 +137,35 @@ public abstract class BedrockCreativeScreen extends Screen {
 
 	private void layout() {
 		pw = PAD + LEFT_W + GAP + RIGHT_W + PAD;
-		ph = Mth.clamp(height - 16, 186, 222);
+		ph = Mth.clamp(height - 10, 200, 262);
 		px = (width - pw) / 2;
 		py = (height - ph) / 2;
+		closeX = px + pw - PAD - 13;
+		closeY = py + 3;
 
-		gridX = px + PAD;
-		gridY = py + PAD + TAB_H + 4 + 16 + 3;
-		gridRows = Math.max(1, (py + ph - PAD - gridY) / CELL);
+		// left: tabs sitting on a recessed content box
+		tabsY = py + HEADER + 2;
+		boxX = px + PAD;
+		boxY = tabsY + TAB_H;
+		boxW = LEFT_W;
+		boxH = py + ph - PAD - boxY;
+		statusY = boxY + boxH - STATUS_H - 2;
+		gridX = boxX + BOX_PAD;
+		gridY = boxY + 34;
+		gridRows = Math.max(1, (statusY - 2 - gridY) / CELL);
 		sbX = gridX + COLS * CELL + 4;
 		sbY = gridY;
 		sbH = gridRows * CELL;
 
+		// right: equipment, then inventory anchored to the bottom
 		rx = px + PAD + LEFT_W + GAP;
-		int ey = py + PAD + 14;
+		int top = py + HEADER + 2;
 		toggleW = font.width("Java") + 10;
 		toggleH = 13;
 		toggleX = rx + RIGHT_W - toggleW;
-		toggleY = py + PAD - 2;
+		toggleY = top - 1;
+		eqTop = top + 14;
+		int ey = eqTop;
 
 		pslots.clear();
 		for (int i = 0; i < 4; i++) {
@@ -142,7 +173,7 @@ public abstract class BedrockCreativeScreen extends Screen {
 		}
 		modelX0 = rx + CELL + 3;
 		modelY0 = ey;
-		modelX1 = modelX0 + 66;
+		modelX1 = modelX0 + 68;
 		modelY1 = ey + 4 * CELL;
 		pslots.add(new PSlot(45, modelX1 + 3, ey + 3 * CELL)); // offhand
 		trashX = rx + RIGHT_W - CELL;
@@ -354,7 +385,7 @@ public abstract class BedrockCreativeScreen extends Screen {
 
 	private int tabAt(double mx, double my) {
 		for (int i = 0; i < Category.values().length; i++) {
-			if (in(mx, my, tabX(i), py + PAD, TAB_W, TAB_H)) {
+			if (in(mx, my, tabX(i), tabsY, TAB_W, TAB_H)) {
 				return i;
 			}
 		}
@@ -362,7 +393,7 @@ public abstract class BedrockCreativeScreen extends Screen {
 	}
 
 	private int tabX(int i) {
-		return px + PAD + i * (TAB_W + 2);
+		return boxX + i * (TAB_W + 2);
 	}
 
 	private boolean overTrash(double mx, double my) {
@@ -393,6 +424,10 @@ public abstract class BedrockCreativeScreen extends Screen {
 		int tab = tabAt(mx, my);
 		if (tab >= 0) {
 			selectCategory(Category.values()[tab]);
+			return true;
+		}
+		if (in(mx, my, closeX, closeY, 13, 13)) {
+			onClose();
 			return true;
 		}
 		if (overToggle(mx, my)) {
@@ -448,10 +483,24 @@ public abstract class BedrockCreativeScreen extends Screen {
 	private void clickCell(Cell cell, int button, boolean shift) {
 		if (cell.isHeader()) {
 			Set<String> open = expanded(category);
-			if (!open.remove(cell.group.key)) {
+			boolean opening = !open.remove(cell.group.key);
+			if (opening) {
 				open.add(cell.group.key);
 			}
 			refreshCells(false);
+			if (opening) {
+				// Like Bedrock: bring the freshly opened group into view.
+				for (int i = 0; i < cells.size(); i++) {
+					if (cells.get(i).isHeader() && cells.get(i).group == cell.group) {
+						int headerRow = i / COLS;
+						int lastRow = (i + cell.group.items.size()) / COLS;
+						if (lastRow >= scrollRow + gridRows) {
+							scrollRow = Mth.clamp(Math.min(headerRow, lastRow - gridRows + 1), 0, maxScroll());
+						}
+						break;
+					}
+				}
+			}
 			return;
 		}
 		ItemStack s = cell.stack;
@@ -570,7 +619,7 @@ public abstract class BedrockCreativeScreen extends Screen {
 
 	@Override
 	public boolean mouseScrolled(double mx, double my, double sx, double sy) {
-		if (in(mx, my, px, py, PAD + LEFT_W + GAP / 2, ph) && sy != 0) {
+		if (in(mx, my, px, boxY, PAD + LEFT_W + GAP / 2, boxH) && sy != 0) {
 			scrollRow = Mth.clamp(scrollRow - (int) Math.signum(sy), 0, maxScroll());
 			return true;
 		}
@@ -636,7 +685,7 @@ public abstract class BedrockCreativeScreen extends Screen {
 	// ------------------------------------------------------------------ automated-test hooks (screen coordinates of UI parts)
 
 	public int[] tabCenter(int tab) {
-		return new int[] {tabX(tab) + TAB_W / 2, py + PAD + TAB_H / 2};
+		return new int[] {tabX(tab) + TAB_W / 2, tabsY + TAB_H / 2};
 	}
 
 	/** Centre of the n-th visible catalog cell, or null when it is not on screen. */
@@ -669,6 +718,11 @@ public abstract class BedrockCreativeScreen extends Screen {
 		return cells.get(n).isHeader();
 	}
 
+	public String groupKey(int n) {
+		Cell c = cells.get(n);
+		return c.isHeader() ? c.group.key : null;
+	}
+
 	public ItemStack cellStack(int n) {
 		return cells.get(n).stack;
 	}
@@ -681,29 +735,43 @@ public abstract class BedrockCreativeScreen extends Screen {
 		selectCategory(c);
 	}
 
+	public Catalog catalogForTest() {
+		return catalog;
+	}
+
 	public void setSearchForTest(String text) {
 		search.setValue(text);
 	}
+
 
 	// ------------------------------------------------------------------ drawing
 
 	/** Called by the version-specific subclass before vanilla widgets (the search box) are drawn. */
 	protected void drawBackLayer(Gfx g, int mx, int my) {
 		bedrockPanel(g, px, py, pw, ph);
-		// divider between catalog and inventory
-		int dx = px + PAD + LEFT_W + GAP / 2;
-		g.fill(dx - 1, py + PAD, dx, py + ph - PAD, PANEL_SH);
-		g.fill(dx, py + PAD, dx + 1, py + ph - PAD, PANEL_HI);
 
-		// category tabs
+		// title bar
+		g.fill(px + 3, py + 3, px + pw - 3, py + HEADER, HEADER_BG);
+		g.fill(px + 3, py + HEADER, px + pw - 3, py + HEADER + 1, PANEL_SH);
+		g.fill(px + 3, py + HEADER + 1, px + pw - 3, py + HEADER + 2, PANEL_HI);
+		bedrockButton(g, closeX, closeY, 13, 13, false, in(mx, my, closeX, closeY, 13, 13));
+
+		// left: recessed content box, then tabs on top of it (selected tab merges into the box)
+		recessed(g, boxX, boxY, boxW, boxH, BOX);
 		Category[] cats = Category.values();
 		for (int i = 0; i < cats.length; i++) {
 			int x = tabX(i);
-			boolean sel = cats[i] == category;
-			bedrockButton(g, x, py + PAD, TAB_W, TAB_H, sel, in(mx, my, x, py + PAD, TAB_W, TAB_H));
+			if (cats[i] == category) {
+				g.fill(x, tabsY, x + TAB_W, boxY + 1, OUTLINE);
+				g.fill(x + 1, tabsY + 1, x + TAB_W - 1, boxY + 1, BOX);
+				g.fill(x + 1, tabsY + 1, x + TAB_W - 1, tabsY + 2, PANEL_HI);
+				g.fill(x + 1, boxY, x + TAB_W - 1, boxY + 1, BOX);
+			} else {
+				bedrockButton(g, x, tabsY + 3, TAB_W, TAB_H - 4, false, in(mx, my, x, tabsY, TAB_W, TAB_H));
+			}
 		}
 
-		// catalog grid
+		// catalog slots
 		g.fill(gridX - 1, gridY - 1, gridX + COLS * CELL + 1, gridY + gridRows * CELL + 1, SLOT_DARK);
 		for (int r = 0; r < gridRows; r++) {
 			for (int c = 0; c < COLS; c++) {
@@ -716,44 +784,95 @@ public abstract class BedrockCreativeScreen extends Screen {
 					bg = cell.child ? SLOT_CHILD : cell.isHeader() ? SLOT_GROUP : SLOT;
 				}
 				slotBox(g, x, y, bg);
+				if (idx < cells.size() && cells.get(idx).child) {
+					g.fill(x + 1, y + CELL - 2, x + CELL - 1, y + CELL - 1, ACCENT);
+				}
 			}
 		}
 
 		// scrollbar
-		g.fill(sbX, sbY, sbX + SCROLL_W, sbY + sbH, SLOT_DARK);
+		recessed(g, sbX, sbY, SCROLL_W, sbH, SLOT_DARK);
 		int max = maxScroll();
 		int th = thumbHeight();
 		int ty = max == 0 ? sbY : sbY + (int) ((sbH - th) * (scrollRow / (float) max));
-		bedrockButton(g, sbX, ty, SCROLL_W, th, false, draggingScroll);
+		if (max > 0) {
+			bedrockButton(g, sbX, ty, SCROLL_W, th, false, draggingScroll || in(mx, my, sbX, ty, SCROLL_W, th));
+		}
 
-		// right side: header
-		g.text(Component.translatable("container.inventory").getString(), rx, py + PAD, TEXT, false);
+		// status bar
+		g.fill(boxX + BOX_PAD, statusY, boxX + boxW - BOX_PAD, statusY + 1, PANEL_SH);
+		g.fill(boxX + BOX_PAD, statusY + 1, boxX + boxW - BOX_PAD, statusY + 2, 0xFFC4C4C4);
+
+		// right: divider, toggle, player preview, slots
+		int dx = px + PAD + LEFT_W + GAP / 2;
+		g.fill(dx - 1, py + HEADER + 4, dx, py + ph - PAD, PANEL_SH);
+		g.fill(dx, py + HEADER + 4, dx + 1, py + ph - PAD, PANEL_HI);
 		bedrockButton(g, toggleX, toggleY, toggleW, toggleH, false, overToggle(mx, my));
 
-		// player preview
 		g.fill(modelX0, modelY0, modelX1, modelY1, SLOT_DARK);
 		g.fill(modelX0 + 1, modelY0 + 1, modelX1, modelY1, PANEL_HI);
-		g.fill(modelX0 + 1, modelY0 + 1, modelX1 - 1, modelY1 - 1, 0xFF1C1C1C);
+		g.gradient(modelX0 + 1, modelY0 + 1, modelX1 - 1, modelY1 - 1, 0xFF2B2F38, 0xFF121316);
 
 		for (PSlot p : pslots) {
 			slotBox(g, p.x, p.y, SLOT);
 		}
-		slotBox(g, trashX, trashY, 0xFF9B4A4A);
+		int sel = player.getInventory().getSelectedSlot();
+		PSlot selected = pslotFor(36 + sel);
+		if (selected != null) {
+			g.fill(selected.x - 1, selected.y - 1, selected.x + CELL + 1, selected.y + CELL + 1, PANEL_HI);
+			g.fill(selected.x + 1, selected.y + 1, selected.x + CELL - 1, selected.y + CELL - 1, SLOT);
+		}
+		slotBox(g, trashX, trashY, TRASH);
 	}
 
 	/** Called by the version-specific subclass after vanilla widgets are drawn. */
 	protected void drawFrontLayer(Gfx g, int mx, int my) {
 		mouseX = mx;
 		mouseY = my;
-		// tab icons + toggle label
+
+		// texts
+		Component title = Component.literal("Creative Inventory");
+		g.text(title, px + (pw - font.width(title)) / 2, py + 6, TEXT, false);
+		drawCross(g, closeX + 3, closeY + 3);
+		String count = catalog.items(category).size() + " items";
+		int groups = catalog.groupCount(category);
+		Component catTitle = Component.literal(category.title).withStyle(ChatFormatting.BOLD);
+		int room = boxW - 2 * BOX_PAD - font.width(catTitle) - 8;
+		if (groups > 0 && search.getValue().isBlank() && font.width(groups + " groups · " + count) <= room) {
+			count = groups + " groups · " + count;
+		}
+		g.text(catTitle, boxX + BOX_PAD + 1, boxY + 5, TEXT, false);
+		g.text(count, boxX + boxW - BOX_PAD - font.width(count), boxY + 5, TEXT_DIM, false);
+		g.text("Java", toggleX + 5, toggleY + 3, TEXT, false);
+		g.text(Component.translatable("container.inventory").getString(), rx, toggleY + 3, TEXT, false);
+		PSlot firstMain = pslotFor(9);
+		if (firstMain != null) {
+			g.text("Backpack", rx, firstMain.y - 10, TEXT_DIM, false);
+		}
+		String name = player.getName().getString();
+		int nameX = (modelX0 + modelX1) / 2 - font.width(name) / 2;
+		g.text(name, nameX, modelY1 + 3, TEXT, false);
+
+		// tab icons
 		Category[] cats = Category.values();
 		for (int i = 0; i < cats.length; i++) {
-			int yOff = cats[i] == category ? 1 : 0;
-			g.item(cats[i].icon(), tabX(i) + (TAB_W - 16) / 2, py + PAD + (TAB_H - 18) / 2 + yOff);
+			int yOff = cats[i] == category ? 0 : 2;
+			g.item(cats[i].icon(), tabX(i) + (TAB_W - 16) / 2, tabsY + 3 + yOff);
 		}
-		g.text("Java", toggleX + 5, toggleY + 3, TEXT, false);
 
 		g.entity(modelX0 + 1, modelY0 + 1, modelX1 - 1, modelY1 - 1, 30, mx, my, player);
+
+		// empty-slot silhouettes
+		for (int i = 0; i < 4; i++) {
+			PSlot p = pslotFor(5 + i);
+			if (p != null && slot(p.index).getItem().isEmpty()) {
+				g.sprite(ARMOR_SPRITES[i], p.x + 1, p.y + 1, 16, 16);
+			}
+		}
+		PSlot off = pslotFor(45);
+		if (off != null && slot(45).getItem().isEmpty()) {
+			g.sprite(SHIELD_SPRITE, off.x + 1, off.y + 1, 16, 16);
+		}
 
 		// catalog items
 		g.scissor(gridX, gridY, gridX + COLS * CELL, gridY + gridRows * CELL);
@@ -767,6 +886,11 @@ public abstract class BedrockCreativeScreen extends Screen {
 			}
 		}
 		g.endScissor();
+		if (cells.isEmpty()) {
+			String msg = "No items match \"" + search.getValue().trim() + "\"";
+			msg = font.plainSubstrByWidth(msg, COLS * CELL - 8);
+			g.text(msg, gridX + (COLS * CELL - font.width(msg)) / 2, gridY + gridRows * CELL / 2 - 4, PANEL_HI, true);
+		}
 
 		// player items
 		for (PSlot p : pslots) {
@@ -778,7 +902,7 @@ public abstract class BedrockCreativeScreen extends Screen {
 		}
 
 		g.nextLayer();
-		// group markers (+ / -) drawn over the item icons
+		// group markers (+ / -) over the item icons
 		for (int r = 0; r < gridRows; r++) {
 			for (int c = 0; c < COLS; c++) {
 				int idx = (r + scrollRow) * COLS + c;
@@ -794,44 +918,73 @@ public abstract class BedrockCreativeScreen extends Screen {
 		}
 		drawTrashIcon(g, trashX, trashY);
 
-		// hover highlight + tooltips
+		// hover highlight, status bar, tooltips
 		int idx = cellIndexAt(mx, my);
 		PSlot ps = pslotAt(mx, my);
+		String statusL;
+		String statusR = "";
+		int statusRColor = TEXT_MOD;
 		if (idx >= 0) {
 			int rel = idx - scrollRow * COLS;
-			int x = gridX + (rel % COLS) * CELL;
-			int y = gridY + (rel / COLS) * CELL;
-			g.fill(x + 1, y + 1, x + CELL - 1, y + CELL - 1, HOVER);
-			if (carried.isEmpty()) {
-				Cell cell = cells.get(idx);
-				if (cell.isHeader()) {
-					boolean open = expanded(category).contains(cell.group.key);
+			hover(g, gridX + (rel % COLS) * CELL, gridY + (rel / COLS) * CELL);
+			Cell cell = cells.get(idx);
+			if (cell.isHeader()) {
+				boolean open = expanded(category).contains(cell.group.key);
+				statusL = cell.group.name + " · " + cell.group.items.size() + " items";
+				statusR = open ? "Click to collapse" : "Click to expand";
+				statusRColor = TEXT_DIM;
+				if (carried.isEmpty()) {
 					g.tooltip(List.of(
-							Component.literal(cell.group.name + " (" + cell.group.items.size() + ")"),
-							Component.literal(open ? "Click to collapse" : "Click to expand").withStyle(ChatFormatting.GRAY)), mx, my);
-				} else {
+							Component.literal(cell.group.name).withStyle(ChatFormatting.YELLOW),
+							Component.literal(cell.group.items.size() + " items").withStyle(ChatFormatting.GRAY),
+							Component.literal(open ? "Click to collapse" : "Click to expand").withStyle(ChatFormatting.DARK_GRAY)), mx, my);
+				}
+			} else {
+				statusL = cell.stack.getHoverName().getString();
+				statusR = Catalog.modName(cell.stack);
+				if (carried.isEmpty()) {
 					g.itemTooltip(cell.stack, mx, my);
 				}
 			}
 		} else if (ps != null) {
-			g.fill(ps.x + 1, ps.y + 1, ps.x + CELL - 1, ps.y + CELL - 1, HOVER);
+			hover(g, ps.x, ps.y);
 			ItemStack s = slot(ps.index).getItem();
+			statusL = s.isEmpty() ? slotName(ps.index) : s.getHoverName().getString();
+			statusR = s.isEmpty() ? "" : Catalog.modName(s);
 			if (carried.isEmpty() && !s.isEmpty()) {
 				g.itemTooltip(s, mx, my);
 			}
 		} else if (overTrash(mx, my)) {
-			g.fill(trashX + 1, trashY + 1, trashX + CELL - 1, trashY + CELL - 1, HOVER);
+			hover(g, trashX, trashY);
+			statusL = "Destroy item";
+			statusR = "Shift-click: clear all";
+			statusRColor = TEXT_DIM;
 			if (carried.isEmpty()) {
 				g.tooltip(List.of(Component.translatable("inventory.binSlot"),
 						Component.literal("Shift-click to clear inventory").withStyle(ChatFormatting.GRAY)), mx, my);
 			}
-		} else if (overToggle(mx, my)) {
-			g.tooltip(List.of(Component.literal("Switch to the Java Edition creative menu")), mx, my);
 		} else {
-			int tab = tabAt(mx, my);
-			if (tab >= 0) {
-				g.tooltip(List.of(Component.literal(Category.values()[tab].title)), mx, my);
+			statusL = search.getValue().isBlank() ? "Tip: shift-click an item to add it to your inventory"
+					: cells.size() + " results";
+			statusRColor = TEXT_DIM;
+			if (overToggle(mx, my)) {
+				g.tooltip(List.of(Component.literal("Switch to the Java Edition creative menu")), mx, my);
+			} else if (in(mx, my, closeX, closeY, 13, 13)) {
+				g.tooltip(List.of(Component.translatable("gui.done")), mx, my);
+			} else {
+				int tab = tabAt(mx, my);
+				if (tab >= 0) {
+					Category c = Category.values()[tab];
+					g.tooltip(List.of(Component.literal(c.title),
+							Component.literal(catalog.items(c).size() + " items").withStyle(ChatFormatting.GRAY)), mx, my);
+				}
 			}
+		}
+		int statusW = boxW - 2 * BOX_PAD - 2;
+		int rw = statusR.isEmpty() ? 0 : font.width(statusR) + 6;
+		g.text(font.plainSubstrByWidth(statusL, statusW - rw), boxX + BOX_PAD + 1, statusY + 4, TEXT, false);
+		if (rw > 0) {
+			g.text(statusR, boxX + boxW - BOX_PAD - 1 - font.width(statusR), statusY + 4, statusRColor, false);
 		}
 
 		if (!carried.isEmpty()) {
@@ -839,6 +992,34 @@ public abstract class BedrockCreativeScreen extends Screen {
 			g.item(carried, mx - 8, my - 8);
 			g.decorations(carried, mx - 8, my - 8);
 		}
+	}
+
+	private PSlot pslotFor(int index) {
+		for (PSlot p : pslots) {
+			if (p.index == index) {
+				return p;
+			}
+		}
+		return null;
+	}
+
+	private static String slotName(int index) {
+		return switch (index) {
+			case 5 -> "Helmet slot";
+			case 6 -> "Chestplate slot";
+			case 7 -> "Leggings slot";
+			case 8 -> "Boots slot";
+			case 45 -> "Offhand slot";
+			default -> index >= 36 ? "Hotbar slot " + (index - 35) : "Inventory slot";
+		};
+	}
+
+	private static void hover(Gfx g, int x, int y) {
+		g.fill(x + 1, y + 1, x + CELL - 1, y + CELL - 1, HOVER);
+		g.fill(x, y, x + CELL, y + 1, PANEL_HI);
+		g.fill(x, y + CELL - 1, x + CELL, y + CELL, PANEL_HI);
+		g.fill(x, y, x + 1, y + CELL, PANEL_HI);
+		g.fill(x + CELL - 1, y, x + CELL, y + CELL, PANEL_HI);
 	}
 
 	private static void bedrockPanel(Gfx g, int x, int y, int w, int h) {
@@ -851,7 +1032,14 @@ public abstract class BedrockCreativeScreen extends Screen {
 		g.fill(x + w - 3, y + 3, x + w - 1, y + h - 1, PANEL_SH);
 	}
 
-	/** Bedrock's chunky button: black outline, light face, thick dark lower edge; pressed when selected. */
+	/** An inset area: dark top-left edge, light bottom-right edge. */
+	private static void recessed(Gfx g, int x, int y, int w, int h, int fill) {
+		g.fill(x, y, x + w, y + h, PANEL_SH);
+		g.fill(x + 1, y + 1, x + w, y + h, PANEL_HI);
+		g.fill(x + 1, y + 1, x + w - 1, y + h - 1, fill);
+	}
+
+	/** Bedrock's chunky button: black outline, light face, thick dark lower edge. */
 	private static void bedrockButton(Gfx g, int x, int y, int w, int h, boolean selected, boolean hovered) {
 		g.fill(x, y, x + w, y + h, OUTLINE);
 		if (selected) {
@@ -880,12 +1068,19 @@ public abstract class BedrockCreativeScreen extends Screen {
 		}
 	}
 
+	private static void drawCross(Gfx g, int x, int y) {
+		for (int i = 0; i < 7; i++) {
+			g.fill(x + i, y + i, x + i + 1, y + i + 1, TEXT);
+			g.fill(x + 6 - i, y + i, x + 7 - i, y + i + 1, TEXT);
+		}
+	}
+
 	private static void drawTrashIcon(Gfx g, int x, int y) {
 		int c = 0xFFEAEAEA;
 		g.fill(x + 5, y + 4, x + 13, y + 5, c); // lid
 		g.fill(x + 7, y + 3, x + 11, y + 4, c); // handle
 		g.fill(x + 6, y + 6, x + 12, y + 14, c); // can
-		g.fill(x + 7, y + 7, x + 8, y + 13, 0xFF9B4A4A);
-		g.fill(x + 10, y + 7, x + 11, y + 13, 0xFF9B4A4A);
+		g.fill(x + 7, y + 7, x + 8, y + 13, TRASH);
+		g.fill(x + 10, y + 7, x + 11, y + 13, TRASH);
 	}
 }

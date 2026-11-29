@@ -3,12 +3,22 @@
 Replaces the Java Edition creative inventory with a Bedrock Edition style menu.
 One jar, `dist/bedrockcreative-1.0.0+mc1.21.11-26.3.jar`, works on both versions.
 
+![screenshot](dist/screenshot-26.3.png)
+
 **Requires:** Fabric Loader and Fabric API for your Minecraft version. The mod is client-side only and works on any server.
 
 ## Features
 - Bedrock's four categories (Construction, Equipment, Items, Nature) plus a Search tab. Modded tabs go under Items.
-- Collapsible item groups (wool, stairs, logs, potions, enchanted books, and so on). Click a group to expand or collapse it.
-- Search box: type to filter, or `@namespace` to filter by mod. Press `/` or Ctrl+F to focus it.
+- Collapsible item groups (wool, stairs, logs, potions, enchanted books, and so on). Click a group to expand it; it scrolls into view.
+- **Tag-driven auto-grouping, including modded items.** Each item is grouped by the first rule that matches:
+  1. it's one of several variants of the same item (potions, enchanted books, ...)
+  2. its name follows a common pattern (`*_stairs`, `*_wool`, `*_ingot`, ...)
+  3. it has a well-known tag (`#minecraft:planks`, `#c:gems`, `#c:ingots`, `#c:ores`, ...)
+  4. it shares any other descriptive tag with other items in the same category
+
+  A mod's ruby tagged `#c:gems` therefore lands in the same **Gems** group as diamond and emerald. Items from modded creative tabs are also sorted into the matching Bedrock category, instead of all going under Items.
+- Search box: type to filter, use `@mod` to filter by mod and `#tag` to filter by tag. Press `/` or Ctrl+F to focus it.
+- Bedrock-style details: a title bar with a close button, tabs that connect to the content area, a category header with group and item counts, a status bar naming the hovered item and its mod, armor/shield slot icons, a highlight on the selected hotbar slot, and the player's name under the preview.
 - Armor, offhand, player preview, 27-slot inventory, hotbar and a trash slot in one view.
 - Left-click: full stack · right-click: one item · middle-click: full stack · shift-click: send straight to inventory
 - Number keys put the hovered item in that hotbar slot. Q drops from inventory slots. Shift-click the trash slot to clear your inventory.

@@ -14,6 +14,11 @@ public interface Gfx {
 
 	void text(String s, int x, int y, int argb, boolean shadow);
 
+	void text(Component c, int x, int y, int argb, boolean shadow);
+
+	/** Draws a GUI atlas sprite, e.g. {@code minecraft:container/slot/helmet}. */
+	void sprite(net.minecraft.resources.Identifier sprite, int x, int y, int w, int h);
+
 	void item(ItemStack stack, int x, int y);
 
 	void decorations(ItemStack stack, int x, int y);

@@ -9,6 +9,9 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.core.registries.BuiltInRegistries;
+import java.util.List;
+import dev.bedrockcreative.v26_3.core.Catalog;
 
 public class BedrockCreativeGameTest implements FabricClientGameTest {
 	private static BedrockCreativeScreen screen(Minecraft mc) {
@@ -81,6 +84,58 @@ public class BedrockCreativeGameTest implements FabricClientGameTest {
 				ctx.waitTicks(2);
 				ctx.takeScreenshot(names[i]);
 			}
+			// Tag-driven grouping: the modded #c:gems items must share a group with vanilla gems in "Items".
+			String gemGroup = ctx.computeOnClient(mc -> {
+				for (Object o : screen(mc).catalogForTest().grouped(Category.ITEMS)) {
+					if (o instanceof Catalog.Group g) {
+						List<String> ids = g.items.stream().map(st -> BuiltInRegistries.ITEM.getKey(st.getItem()).toString()).toList();
+						if (ids.contains("bctest:ruby")) {
+							return g.name + " " + ids;
+						}
+					}
+				}
+				return null;
+			});
+			check(gemGroup != null && gemGroup.contains("bctest:sapphire") && gemGroup.contains("bctest:topaz")
+					&& gemGroup.contains("minecraft:diamond"), "modded items are grouped by tag with vanilla: " + gemGroup);
+			ctx.runOnClient(mc -> screen(mc).setSearchForTest("@bctest"));
+			ctx.waitTicks(2);
+			check(ctx.computeOnClient(mc -> screen(mc).cellCount()) == 3, "@mod search finds the 3 modded items");
+			ctx.takeScreenshot("bc-07a-search-mod");
+			ctx.runOnClient(mc -> screen(mc).setSearchForTest(""));
+			int gemHeader = ctx.computeOnClient(mc -> {
+				BedrockCreativeScreen s = screen(mc);
+				for (int i = 0; i < s.cellCount(); i++) {
+					if ("gem".equals(s.groupKey(i))) return i;
+				}
+				return -1;
+			});
+			check(gemHeader >= 0, "gems group exists in the Search tab");
+			ctx.runOnClient(mc -> screen(mc).selectCategoryForTest(Category.ITEMS));
+			ctx.waitTicks(2);
+			int itemsGem = ctx.computeOnClient(mc -> {
+				BedrockCreativeScreen s = screen(mc);
+				for (int i = 0; i < s.cellCount(); i++) {
+					if ("gem".equals(s.groupKey(i))) return i;
+				}
+				return -1;
+			});
+			int[] gemPos = ctx.computeOnClient(mc -> {
+				BedrockCreativeScreen s = screen(mc);
+				for (int guard = 0; guard < 200 && s.cellCenter(itemsGem) == null; guard++) {
+					s.mouseScrolled(s.width / 2.0 - 100, s.height / 2.0, 0, -1);
+				}
+				return s.cellCenter(itemsGem);
+			});
+			check(itemsGem >= 0 && gemPos != null, "gems group is in the Items tab");
+			if (gemPos != null) {
+				click(ctx, gemPos, 0);
+				double scale = ctx.computeOnClient(mc -> mc.getWindow().getGuiScale());
+				ctx.getInput().setCursorPos((gemPos[0] + 0.5) * scale, (gemPos[1] + 0.5) * scale);
+				ctx.waitTicks(2);
+				ctx.takeScreenshot("bc-07b-gems-group-expanded");
+			}
+			ctx.runOnClient(mc -> screen(mc).selectCategoryForTest(Category.SEARCH));
 			ctx.runOnClient(mc -> screen(mc).setSearchForTest("diamond"));
 			ctx.waitTicks(2);
 			int found = ctx.computeOnClient(mc -> screen(mc).cellCount());
