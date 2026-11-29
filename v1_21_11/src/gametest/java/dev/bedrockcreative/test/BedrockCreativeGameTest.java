@@ -123,7 +123,7 @@ public class BedrockCreativeGameTest implements FabricClientGameTest {
 			int[] gemPos = ctx.computeOnClient(mc -> {
 				BedrockCreativeScreen s = screen(mc);
 				for (int guard = 0; guard < 200 && s.cellCenter(itemsGem) == null; guard++) {
-					s.mouseScrolled(s.width / 2.0 - 100, s.height / 2.0, 0, -1);
+					s.mouseScrolled(mc.getWindow().getGuiScaledWidth() / 2.0 - 100, mc.getWindow().getGuiScaledHeight() / 2.0, 0, -1);
 				}
 				return s.cellCenter(itemsGem);
 			});

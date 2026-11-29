@@ -41,6 +41,10 @@ tasks.register("remapGametestJar", net.fabricmc.loom.task.RemapJarTask) {
 	inputFile = gametestJar.flatMap { it.archiveFile }
 	archiveClassifier = "gametest-prod"
 	addNestedDependencies = false
+	// The test calls inherited Minecraft members through the mod's own classes; the remapper
+	// needs those classes to resolve the inheritance.
+	classpath.from(sourceSets.main.output)
+	dependsOn tasks.named("classes")
 }
 tasks.register("prodGameTest", net.fabricmc.loom.task.prod.ClientProductionRunTask) {
 	mods.from(configurations.prodMods)
