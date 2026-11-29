@@ -9,6 +9,10 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.core.registries.BuiltInRegistries;
 import java.util.List;
 import dev.bedrockcreative.v26_3.core.Catalog;
@@ -22,6 +26,25 @@ public class BedrockCreativeGameTest implements FabricClientGameTest {
 		double scale = ctx.computeOnClient(mc -> mc.getWindow().getGuiScale());
 		ctx.getInput().setCursorPos((guiPos[0] + 0.5) * scale, (guiPos[1] + 0.5) * scale);
 		ctx.getInput().pressMouse(button);
+		ctx.waitTick();
+	}
+
+	private static int findCell(ClientGameTestContext ctx, String path) {
+		ctx.runOnClient(mc -> screen(mc).setSearchForTest(path));
+		ctx.waitTick();
+		return ctx.computeOnClient(mc -> {
+			BedrockCreativeScreen s = screen(mc);
+			for (int i = 0; i < s.cellCount(); i++) {
+				if (!s.isGroupHeader(i) && BuiltInRegistries.ITEM.getKey(s.cellStack(i).getItem()).getPath().equals(path)) return i;
+			}
+			throw new AssertionError("item not found in catalog: " + path);
+		});
+	}
+
+	private static void shiftClickCatalogItem(ClientGameTestContext ctx, String path) {
+		int cell = findCell(ctx, path);
+		int[] pos = ctx.computeOnClient(mc -> screen(mc).cellCenter(cell));
+		ctx.runOnClient(mc -> screen(mc).mouseClicked(new MouseButtonEvent(pos[0], pos[1], new MouseButtonInfo(0, 1)), false));
 		ctx.waitTick();
 	}
 
@@ -75,6 +98,32 @@ public class BedrockCreativeGameTest implements FabricClientGameTest {
 			ctx.waitTicks(5);
 			int single = sp.getServer().computeOnServer(s -> s.getPlayerList().getPlayers().get(0).getInventory().getItem(9).getCount());
 			check(single == 1, "right-click gives a single item (server count " + single + ")");
+
+			// Shift-click equips armor / offhand items, like the vanilla survival inventory.
+			ctx.runOnClient(mc -> screen(mc).selectCategoryForTest(Category.SEARCH));
+			shiftClickCatalogItem(ctx, "iron_chestplate");
+			shiftClickCatalogItem(ctx, "shield");
+			ctx.waitTicks(5);
+			check(sp.getServer().computeOnServer(s -> s.getPlayerList().getPlayers().get(0).getItemBySlot(EquipmentSlot.CHEST).is(Items.IRON_CHESTPLATE)),
+					"shift-click iron chestplate in the item list equips it");
+			check(sp.getServer().computeOnServer(s -> s.getPlayerList().getPlayers().get(0).getItemBySlot(EquipmentSlot.OFFHAND).is(Items.SHIELD)),
+					"shift-click shield in the item list puts it in the offhand");
+			shiftClickCatalogItem(ctx, "iron_chestplate");
+			ctx.waitTicks(5);
+			check(sp.getServer().computeOnServer(s -> s.getPlayerList().getPlayers().get(0).getInventory().countItem(Items.IRON_CHESTPLATE)) >= 2,
+					"a second chestplate goes to the inventory when the chest slot is full");
+			// From the inventory: put boots on the (empty) last hotbar slot, then shift-click them.
+			int bootsCell = findCell(ctx, "iron_boots");
+			click(ctx, ctx.computeOnClient(mc -> screen(mc).cellCenter(bootsCell)), 0);
+			click(ctx, ctx.computeOnClient(mc -> screen(mc).slotCenter(44)), 0);
+			int[] hotbar9 = ctx.computeOnClient(mc -> screen(mc).slotCenter(44));
+			ctx.runOnClient(mc -> screen(mc).mouseClicked(new MouseButtonEvent(hotbar9[0], hotbar9[1], new MouseButtonInfo(0, 1)), false));
+			ctx.waitTicks(5);
+			check(sp.getServer().computeOnServer(s -> s.getPlayerList().getPlayers().get(0).getItemBySlot(EquipmentSlot.FEET).is(Items.IRON_BOOTS)
+					&& s.getPlayerList().getPlayers().get(0).getInventory().getItem(8).isEmpty()),
+					"shift-click boots in the hotbar equips them");
+			ctx.takeScreenshot("bc-02b-equipped");
+			ctx.runOnClient(mc -> screen(mc).setSearchForTest(""));
 
 			String[] names = {"bc-03-equipment", "bc-04-items", "bc-05-nature", "bc-06-search"};
 			Category[] cats = {Category.EQUIPMENT, Category.ITEMS, Category.NATURE, Category.SEARCH};

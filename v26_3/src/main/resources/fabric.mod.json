@@ -1,7 +1,7 @@
 {
 	"schemaVersion": 1,
 	"id": "bedrockcreative",
-	"version": "1.0.1",
+	"version": "1.0.2",
 	"name": "Bedrock Creative Inventory",
 	"description": "Replaces the Java Edition creative inventory with a Bedrock Edition style menu: Construction / Equipment / Items / Nature categories, collapsible item groups, and the inventory, armor and player preview side by side. Works on Minecraft 1.21.11 and 26.3.",
 	"authors": ["Bedrock Creative contributors"],

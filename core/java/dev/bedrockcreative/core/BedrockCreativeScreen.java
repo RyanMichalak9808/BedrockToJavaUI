@@ -20,6 +20,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
@@ -299,13 +300,15 @@ public abstract class BedrockCreativeScreen extends Screen {
 	@Override
 	public void removed() {
 		SCROLL.put(category, scrollRow);
-		if (!carried.isEmpty()) {
+		// When the screen closes because we disconnected there is nowhere to send the item; drop it
+		// silently instead of crashing (vanilla's creative screen also just discards it).
+		if (!carried.isEmpty() && minecraft.gameMode != null && minecraft.getConnection() != null) {
 			ItemStack rest = insertIntoInventory(carried);
 			if (!rest.isEmpty() && player.canDropItems()) {
 				drop(rest);
 			}
-			carried = ItemStack.EMPTY;
 		}
+		carried = ItemStack.EMPTY;
 		super.removed();
 	}
 
@@ -318,7 +321,9 @@ public abstract class BedrockCreativeScreen extends Screen {
 	private void setSlot(int index, ItemStack stack) {
 		ItemStack s = stack.isEmpty() ? ItemStack.EMPTY : stack.copy();
 		slot(index).set(s);
-		minecraft.gameMode.handleCreativeModeItemAdd(s, index);
+		if (minecraft.gameMode != null) {
+			minecraft.gameMode.handleCreativeModeItemAdd(s, index);
+		}
 	}
 
 	private void drop(ItemStack stack) {
@@ -374,6 +379,28 @@ public abstract class BedrockCreativeScreen extends Screen {
 			}
 		}
 		return rest.isEmpty() ? ItemStack.EMPTY : rest;
+	}
+
+	/**
+	 * Where shift-click should equip this item, like vanilla's survival inventory: armor to its
+	 * armor slot, shields (and other offhand items) to the offhand. Returns the inventory-menu
+	 * slot index, or -1 if it is not equipment or that slot is already taken.
+	 */
+	private int equipTarget(ItemStack stack) {
+		if (stack.isEmpty()) {
+			return -1;
+		}
+		EquipmentSlot eq = player.getEquipmentSlotForItem(stack);
+		int target;
+		if (eq.getType() == EquipmentSlot.Type.HUMANOID_ARMOR) {
+			target = 8 - eq.getIndex(); // HEAD -> 5, CHEST -> 6, LEGS -> 7, FEET -> 8
+		} else if (eq == EquipmentSlot.OFFHAND) {
+			target = 45;
+		} else {
+			return -1;
+		}
+		Slot sl = slot(target);
+		return sl.getItem().isEmpty() && sl.mayPlace(stack) ? target : -1;
 	}
 
 	private ItemStack insertIntoInventory(ItemStack stack) {
@@ -538,7 +565,12 @@ public abstract class BedrockCreativeScreen extends Screen {
 		if (button == 2) {
 			carried = full;
 		} else if (shift) {
-			insertIntoInventory(full);
+			int equip = equipTarget(full);
+			if (equip >= 0) {
+				setSlot(equip, full.copyWithCount(Math.min(full.getCount(), slot(equip).getMaxStackSize(full))));
+			} else {
+				insertIntoInventory(full);
+			}
 		} else if (carried.isEmpty()) {
 			carried = button == 1 ? s.copyWithCount(1) : full;
 		} else if (ItemStack.isSameItemSameComponents(carried, s)) {
@@ -558,6 +590,13 @@ public abstract class BedrockCreativeScreen extends Screen {
 
 		if (shift && carried.isEmpty()) {
 			if (cur.isEmpty()) {
+				return;
+			}
+			int equip = index >= 9 && index <= 44 ? equipTarget(cur) : -1;
+			if (equip >= 0) {
+				int n = Math.min(cur.getCount(), slot(equip).getMaxStackSize(cur));
+				setSlot(equip, cur.split(n));
+				setSlot(index, cur);
 				return;
 			}
 			int[] targets = index >= 36 && index <= 44 ? MAIN_ONLY : index >= 9 && index <= 35 ? HOTBAR_ONLY : HOTBAR_THEN_MAIN;
