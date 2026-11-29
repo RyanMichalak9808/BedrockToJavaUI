@@ -18,6 +18,7 @@ One jar, `dist/bedrockcreative-1.0.0+mc1.21.11-26.3.jar`, works on both versions
 
   A mod's ruby tagged `#c:gems` therefore lands in the same **Gems** group as diamond and emerald. Items from modded creative tabs are also sorted into the matching Bedrock category, instead of all going under Items.
 - Search box: type to filter, use `@mod` to filter by mod and `#tag` to filter by tag. Press `/` or Ctrl+F to focus it.
+- **Original hand-drawn textures** in a soft, low-glare Bedrock style: panels, title bar, tabs, buttons, slots, search field, scrollbar, group badges, and search, trash and close icons. They're drawn pixel by pixel by `tools/gen_textures.py` (no Mojang files used or traced) and stored as regular GUI sprites under `assets/bedrockcreative/textures/gui/sprites`, so resource packs can restyle them.
 - Bedrock-style details: a title bar with a close button, tabs that connect to the content area, a category header with group and item counts, a status bar naming the hovered item and its mod, armor/shield slot icons, a highlight on the selected hotbar slot, and the player's name under the preview.
 - Armor, offhand, player preview, 27-slot inventory, hotbar and a trash slot in one view.
 - Left-click: full stack · right-click: one item · middle-click: full stack · shift-click: send straight to inventory
@@ -27,5 +28,6 @@ One jar, `dist/bedrockcreative-1.0.0+mc1.21.11-26.3.jar`, works on both versions
 ## Building
 Needs JDK 25. Run `./build.sh`.
 - `v1_21_11/` and `v26_3/` are thin per-version layers (rendering and screen API differences).
+- `shared/resources/` holds the textures; run `python3 tools/gen_textures.py` to redraw them after editing the designs.
 - `core/` holds the shared UI logic. It's compiled into each version's package, and the two halves are merged into one jar.
 - `./gradlew runClientGameTest` (dev) and `./gradlew prodGameTest` (merged jar, production launch) in either version folder run the automated in-game test. Use `xvfb-run` on a headless machine.

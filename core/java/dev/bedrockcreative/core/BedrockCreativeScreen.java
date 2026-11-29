@@ -30,32 +30,47 @@ import net.minecraft.world.item.ItemStack;
  */
 public abstract class BedrockCreativeScreen extends Screen {
 	// Bedrock-flavoured palette
-	private static final int OUTLINE = 0xFF000000;
-	private static final int PANEL = 0xFFC6C6C6;
-	private static final int PANEL_HI = 0xFFFFFFFF;
-	private static final int PANEL_SH = 0xFF555555;
-	private static final int SLOT = 0xFF8B8B8B;
-	private static final int SLOT_DARK = 0xFF373737;
-	private static final int SLOT_GROUP = 0xFF9AA4B4;
-	private static final int SLOT_CHILD = 0xFF707D90;
-	private static final int BTN = 0xFFD0D1D4;
-	private static final int BTN_EDGE = 0xFF58585A;
-	private static final int BTN_SELECTED = 0xFFFFFFFF;
-	private static final int BTN_HOVER = 0xFFE4E5E8;
 	private static final int TEXT = 0xFF3F3F3F;
-	private static final int HOVER = 0x60FFFFFF;
-	private static final int BOX = 0xFFADADAD;
-	private static final int HEADER_BG = 0xFFB9B9BA;
 	private static final int TEXT_DIM = 0xFF5E5E5E;
 	private static final int TEXT_MOD = 0xFF3B5B9A;
-	private static final int ACCENT = 0xFF4F7FBF;
-	private static final int TRASH = 0xFF9B4A4A;
 	private static final Identifier[] ARMOR_SPRITES = {
 			Identifier.withDefaultNamespace("container/slot/helmet"),
 			Identifier.withDefaultNamespace("container/slot/chestplate"),
 			Identifier.withDefaultNamespace("container/slot/leggings"),
 			Identifier.withDefaultNamespace("container/slot/boots")};
 	private static final Identifier SHIELD_SPRITE = Identifier.withDefaultNamespace("container/slot/shield");
+
+	/** The mod's own hand-drawn sprites (see tools/gen_textures.py). */
+	private static Identifier sprite(String name) {
+		return Identifier.fromNamespaceAndPath("bedrockcreative", name);
+	}
+
+	private static final Identifier PANEL_S = sprite("panel");
+	private static final Identifier HEADER_S = sprite("header");
+	private static final Identifier INSET_S = sprite("inset");
+	private static final Identifier BUTTON_S = sprite("button");
+	private static final Identifier BUTTON_HOVER_S = sprite("button_hover");
+	private static final Identifier TAB_S = sprite("tab");
+	private static final Identifier TAB_HOVER_S = sprite("tab_hover");
+	private static final Identifier TAB_SELECTED_S = sprite("tab_selected");
+	private static final Identifier SLOT_S = sprite("slot");
+	private static final Identifier SLOT_GROUP_S = sprite("slot_group");
+	private static final Identifier SLOT_CHILD_S = sprite("slot_child");
+	private static final Identifier SLOT_TRASH_S = sprite("slot_trash");
+	private static final Identifier SLOT_HOVER_S = sprite("slot_hover");
+	private static final Identifier SLOT_SELECTED_S = sprite("slot_selected");
+	private static final Identifier SCROLL_TRACK_S = sprite("scroll_track");
+	private static final Identifier SCROLL_THUMB_S = sprite("scroll_thumb");
+	private static final Identifier SCROLL_THUMB_HOVER_S = sprite("scroll_thumb_hover");
+	private static final Identifier GRIP_S = sprite("grip");
+	private static final Identifier PREVIEW_S = sprite("preview");
+	private static final Identifier BADGE_PLUS_S = sprite("badge_plus");
+	private static final Identifier BADGE_MINUS_S = sprite("badge_minus");
+	private static final Identifier ICON_CLOSE_S = sprite("icon_close");
+	private static final Identifier ICON_SEARCH_S = sprite("icon_search");
+	private static final Identifier ICON_TRASH_S = sprite("icon_trash");
+	private static final Identifier FIELD_S = sprite("field");
+	private static final Identifier FIELD_FOCUSED_S = sprite("field_focused");
 
 	private static final int PAD = 7;
 	private static final int CELL = 18;
@@ -90,6 +105,8 @@ public abstract class BedrockCreativeScreen extends Screen {
 	private int boxX, boxY, boxW, boxH, statusY, tabsY;
 	private int closeX, closeY;
 	private int eqTop;
+	private int fieldX, fieldY, fieldW;
+	private static final int FIELD_H = 14;
 	private int gridX, gridY, gridRows;
 	private int sbX, sbY, sbH;
 	private int rx;
@@ -125,7 +142,12 @@ public abstract class BedrockCreativeScreen extends Screen {
 		layout();
 
 		String old = search == null ? "" : search.getValue();
-		search = new EditBox(font, boxX + BOX_PAD + 1, boxY + 16, boxW - 2 * BOX_PAD - 2, 14, Component.literal("Search"));
+		fieldX = boxX + BOX_PAD;
+		fieldY = boxY + 16;
+		fieldW = boxW - 2 * BOX_PAD;
+		// Unbordered: the field itself is our own sprite, drawn underneath.
+		search = new EditBox(font, fieldX + 4, fieldY + 3, fieldW - 8, FIELD_H - 4, Component.literal("Search"));
+		search.setBordered(false);
 		search.setMaxLength(64);
 		search.setValue(old);
 		search.setHint(Component.literal("Search " + category.title + "...").withStyle(ChatFormatting.GRAY));
@@ -413,8 +435,16 @@ public abstract class BedrockCreativeScreen extends Screen {
 		int button = event.button();
 		boolean shift = event.hasShiftDown();
 
-		if (search.isMouseOver(mx, my)) {
-			return super.mouseClicked(event, doubleClick);
+		if (in(mx, my, fieldX, fieldY, fieldW, FIELD_H)) {
+			setFocused(search);
+			search.setFocused(true);
+			if (search.isMouseOver(mx, my)) {
+				super.mouseClicked(event, doubleClick);
+			}
+			if (button == 1) {
+				search.setValue("");
+			}
+			return true;
 		}
 		if (search.isFocused()) {
 			search.setFocused(false);
@@ -748,81 +778,70 @@ public abstract class BedrockCreativeScreen extends Screen {
 
 	/** Called by the version-specific subclass before vanilla widgets (the search box) are drawn. */
 	protected void drawBackLayer(Gfx g, int mx, int my) {
-		bedrockPanel(g, px, py, pw, ph);
+		g.sprite(PANEL_S, px, py, pw, ph);
 
-		// title bar
-		g.fill(px + 3, py + 3, px + pw - 3, py + HEADER, HEADER_BG);
-		g.fill(px + 3, py + HEADER, px + pw - 3, py + HEADER + 1, PANEL_SH);
-		g.fill(px + 3, py + HEADER + 1, px + pw - 3, py + HEADER + 2, PANEL_HI);
-		bedrockButton(g, closeX, closeY, 13, 13, false, in(mx, my, closeX, closeY, 13, 13));
+		// title bar + close button
+		g.sprite(HEADER_S, px + 3, py + 3, pw - 6, HEADER - 1);
+		button(g, closeX, closeY, 13, 13, in(mx, my, closeX, closeY, 13, 13));
 
-		// left: recessed content box, then tabs on top of it (selected tab merges into the box)
-		recessed(g, boxX, boxY, boxW, boxH, BOX);
+		// left: recessed content box, then tabs on top of it (selected tab flows into the box)
+		g.sprite(INSET_S, boxX, boxY, boxW, boxH);
 		Category[] cats = Category.values();
 		for (int i = 0; i < cats.length; i++) {
 			int x = tabX(i);
 			if (cats[i] == category) {
-				g.fill(x, tabsY, x + TAB_W, boxY + 1, OUTLINE);
-				g.fill(x + 1, tabsY + 1, x + TAB_W - 1, boxY + 1, BOX);
-				g.fill(x + 1, tabsY + 1, x + TAB_W - 1, tabsY + 2, PANEL_HI);
-				g.fill(x + 1, boxY, x + TAB_W - 1, boxY + 1, BOX);
+				g.sprite(TAB_SELECTED_S, x, tabsY, TAB_W, boxY - tabsY + 2);
 			} else {
-				bedrockButton(g, x, tabsY + 3, TAB_W, TAB_H - 4, false, in(mx, my, x, tabsY, TAB_W, TAB_H));
+				g.sprite(in(mx, my, x, tabsY, TAB_W, TAB_H) ? TAB_HOVER_S : TAB_S, x, tabsY + 3, TAB_W, TAB_H - 4);
 			}
 		}
 
+		// search field
+		g.sprite(search.isFocused() ? FIELD_FOCUSED_S : FIELD_S, fieldX, fieldY, fieldW, FIELD_H);
+
 		// catalog slots
-		g.fill(gridX - 1, gridY - 1, gridX + COLS * CELL + 1, gridY + gridRows * CELL + 1, SLOT_DARK);
 		for (int r = 0; r < gridRows; r++) {
 			for (int c = 0; c < COLS; c++) {
 				int idx = (r + scrollRow) * COLS + c;
-				int x = gridX + c * CELL;
-				int y = gridY + r * CELL;
-				int bg = SLOT;
+				Identifier bg = SLOT_S;
 				if (idx < cells.size()) {
 					Cell cell = cells.get(idx);
-					bg = cell.child ? SLOT_CHILD : cell.isHeader() ? SLOT_GROUP : SLOT;
+					bg = cell.child ? SLOT_CHILD_S : cell.isHeader() ? SLOT_GROUP_S : SLOT_S;
 				}
-				slotBox(g, x, y, bg);
-				if (idx < cells.size() && cells.get(idx).child) {
-					g.fill(x + 1, y + CELL - 2, x + CELL - 1, y + CELL - 1, ACCENT);
-				}
+				g.sprite(bg, gridX + c * CELL, gridY + r * CELL, CELL, CELL);
 			}
 		}
 
 		// scrollbar
-		recessed(g, sbX, sbY, SCROLL_W, sbH, SLOT_DARK);
+		g.sprite(SCROLL_TRACK_S, sbX, sbY, SCROLL_W, sbH);
 		int max = maxScroll();
-		int th = thumbHeight();
-		int ty = max == 0 ? sbY : sbY + (int) ((sbH - th) * (scrollRow / (float) max));
 		if (max > 0) {
-			bedrockButton(g, sbX, ty, SCROLL_W, th, false, draggingScroll || in(mx, my, sbX, ty, SCROLL_W, th));
+			int th = thumbHeight();
+			int ty = sbY + (int) ((sbH - th) * (scrollRow / (float) max));
+			boolean hot = draggingScroll || in(mx, my, sbX, ty, SCROLL_W, th);
+			g.sprite(hot ? SCROLL_THUMB_HOVER_S : SCROLL_THUMB_S, sbX, ty, SCROLL_W, th);
+			if (th >= 12) {
+				g.sprite(GRIP_S, sbX + 2, ty + th / 2 - 3, 4, 5);
+			}
 		}
 
-		// status bar
-		g.fill(boxX + BOX_PAD, statusY, boxX + boxW - BOX_PAD, statusY + 1, PANEL_SH);
-		g.fill(boxX + BOX_PAD, statusY + 1, boxX + boxW - BOX_PAD, statusY + 2, 0xFFC4C4C4);
+		// status bar separator (engraved line)
+		g.fill(boxX + BOX_PAD, statusY, boxX + boxW - BOX_PAD, statusY + 1, 0xFF8C8D93);
+		g.fill(boxX + BOX_PAD, statusY + 1, boxX + boxW - BOX_PAD, statusY + 2, 0xFFDEDFE3);
 
 		// right: divider, toggle, player preview, slots
 		int dx = px + PAD + LEFT_W + GAP / 2;
-		g.fill(dx - 1, py + HEADER + 4, dx, py + ph - PAD, PANEL_SH);
-		g.fill(dx, py + HEADER + 4, dx + 1, py + ph - PAD, PANEL_HI);
-		bedrockButton(g, toggleX, toggleY, toggleW, toggleH, false, overToggle(mx, my));
+		g.fill(dx - 1, py + HEADER + 4, dx, py + ph - PAD, 0xFF8C8D93);
+		g.fill(dx, py + HEADER + 4, dx + 1, py + ph - PAD, 0xFFEAEBEF);
+		button(g, toggleX, toggleY, toggleW, toggleH, overToggle(mx, my));
 
-		g.fill(modelX0, modelY0, modelX1, modelY1, SLOT_DARK);
-		g.fill(modelX0 + 1, modelY0 + 1, modelX1, modelY1, PANEL_HI);
-		g.gradient(modelX0 + 1, modelY0 + 1, modelX1 - 1, modelY1 - 1, 0xFF2B2F38, 0xFF121316);
+		g.sprite(PREVIEW_S, modelX0, modelY0, modelX1 - modelX0, modelY1 - modelY0);
+		g.gradient(modelX0 + 1, modelY0 + 1, modelX1 - 1, (modelY0 + modelY1) / 2, 0x22A0C0FF, 0x00000000);
 
 		for (PSlot p : pslots) {
-			slotBox(g, p.x, p.y, SLOT);
+			g.sprite(SLOT_S, p.x, p.y, CELL, CELL);
 		}
-		int sel = player.getInventory().getSelectedSlot();
-		PSlot selected = pslotFor(36 + sel);
-		if (selected != null) {
-			g.fill(selected.x - 1, selected.y - 1, selected.x + CELL + 1, selected.y + CELL + 1, PANEL_HI);
-			g.fill(selected.x + 1, selected.y + 1, selected.x + CELL - 1, selected.y + CELL - 1, SLOT);
-		}
-		slotBox(g, trashX, trashY, TRASH);
+		g.sprite(SLOT_TRASH_S, trashX, trashY, CELL, CELL);
 	}
 
 	/** Called by the version-specific subclass after vanilla widgets are drawn. */
@@ -833,7 +852,7 @@ public abstract class BedrockCreativeScreen extends Screen {
 		// texts
 		Component title = Component.literal("Creative Inventory");
 		g.text(title, px + (pw - font.width(title)) / 2, py + 6, TEXT, false);
-		drawCross(g, closeX + 3, closeY + 3);
+		g.sprite(ICON_CLOSE_S, closeX + 2, closeY + 2, 9, 9);
 		String count = catalog.items(category).size() + " items";
 		int groups = catalog.groupCount(category);
 		Component catTitle = Component.literal(category.title).withStyle(ChatFormatting.BOLD);
@@ -857,7 +876,12 @@ public abstract class BedrockCreativeScreen extends Screen {
 		Category[] cats = Category.values();
 		for (int i = 0; i < cats.length; i++) {
 			int yOff = cats[i] == category ? 0 : 2;
-			g.item(cats[i].icon(), tabX(i) + (TAB_W - 16) / 2, tabsY + 3 + yOff);
+			int ix = tabX(i) + (TAB_W - 16) / 2;
+			if (cats[i] == Category.SEARCH) {
+				g.sprite(ICON_SEARCH_S, ix, tabsY + 3 + yOff, 16, 16);
+			} else {
+				g.item(cats[i].icon(), ix, tabsY + 3 + yOff);
+			}
 		}
 
 		g.entity(modelX0 + 1, modelY0 + 1, modelX1 - 1, modelY1 - 1, 30, mx, my, player);
@@ -889,7 +913,7 @@ public abstract class BedrockCreativeScreen extends Screen {
 		if (cells.isEmpty()) {
 			String msg = "No items match \"" + search.getValue().trim() + "\"";
 			msg = font.plainSubstrByWidth(msg, COLS * CELL - 8);
-			g.text(msg, gridX + (COLS * CELL - font.width(msg)) / 2, gridY + gridRows * CELL / 2 - 4, PANEL_HI, true);
+			g.text(msg, gridX + (COLS * CELL - font.width(msg)) / 2, gridY + gridRows * CELL / 2 - 4, 0xFFF2F3F6, true);
 		}
 
 		// player items
@@ -912,11 +936,15 @@ public abstract class BedrockCreativeScreen extends Screen {
 				Cell cell = cells.get(idx);
 				if (cell.isHeader()) {
 					boolean open = expanded(category).contains(cell.group.key);
-					groupMarker(g, gridX + c * CELL + 11, gridY + r * CELL + 11, open);
+					g.sprite(open ? BADGE_MINUS_S : BADGE_PLUS_S, gridX + c * CELL + 11, gridY + r * CELL + 11, 7, 7);
 				}
 			}
 		}
-		drawTrashIcon(g, trashX, trashY);
+		g.sprite(ICON_TRASH_S, trashX + 1, trashY + 1, 16, 16);
+		PSlot selected = pslotFor(36 + player.getInventory().getSelectedSlot());
+		if (selected != null) {
+			g.sprite(SLOT_SELECTED_S, selected.x - 2, selected.y - 2, 22, 22);
+		}
 
 		// hover highlight, status bar, tooltips
 		int idx = cellIndexAt(mx, my);
@@ -964,7 +992,7 @@ public abstract class BedrockCreativeScreen extends Screen {
 						Component.literal("Shift-click to clear inventory").withStyle(ChatFormatting.GRAY)), mx, my);
 			}
 		} else {
-			statusL = search.getValue().isBlank() ? "Tip: shift-click an item to add it to your inventory"
+			statusL = search.getValue().isBlank() ? "Tip: shift-click sends items to your inventory"
 					: cells.size() + " results";
 			statusRColor = TEXT_DIM;
 			if (overToggle(mx, my)) {
@@ -1015,72 +1043,10 @@ public abstract class BedrockCreativeScreen extends Screen {
 	}
 
 	private static void hover(Gfx g, int x, int y) {
-		g.fill(x + 1, y + 1, x + CELL - 1, y + CELL - 1, HOVER);
-		g.fill(x, y, x + CELL, y + 1, PANEL_HI);
-		g.fill(x, y + CELL - 1, x + CELL, y + CELL, PANEL_HI);
-		g.fill(x, y, x + 1, y + CELL, PANEL_HI);
-		g.fill(x + CELL - 1, y, x + CELL, y + CELL, PANEL_HI);
+		g.sprite(SLOT_HOVER_S, x, y, CELL, CELL);
 	}
 
-	private static void bedrockPanel(Gfx g, int x, int y, int w, int h) {
-		g.fill(x + 1, y, x + w - 1, y + h, OUTLINE);
-		g.fill(x, y + 1, x + w, y + h - 1, OUTLINE);
-		g.fill(x + 1, y + 1, x + w - 1, y + h - 1, PANEL);
-		g.fill(x + 1, y + 1, x + w - 3, y + 3, PANEL_HI);
-		g.fill(x + 1, y + 1, x + 3, y + h - 3, PANEL_HI);
-		g.fill(x + 3, y + h - 3, x + w - 1, y + h - 1, PANEL_SH);
-		g.fill(x + w - 3, y + 3, x + w - 1, y + h - 1, PANEL_SH);
-	}
-
-	/** An inset area: dark top-left edge, light bottom-right edge. */
-	private static void recessed(Gfx g, int x, int y, int w, int h, int fill) {
-		g.fill(x, y, x + w, y + h, PANEL_SH);
-		g.fill(x + 1, y + 1, x + w, y + h, PANEL_HI);
-		g.fill(x + 1, y + 1, x + w - 1, y + h - 1, fill);
-	}
-
-	/** Bedrock's chunky button: black outline, light face, thick dark lower edge. */
-	private static void bedrockButton(Gfx g, int x, int y, int w, int h, boolean selected, boolean hovered) {
-		g.fill(x, y, x + w, y + h, OUTLINE);
-		if (selected) {
-			g.fill(x + 1, y + 1, x + w - 1, y + h - 1, BTN_SELECTED);
-			g.fill(x + 1, y + 1, x + w - 1, y + 2, 0xFFB8B9BC);
-		} else {
-			g.fill(x + 1, y + 1, x + w - 1, y + h - 1, BTN_EDGE);
-			g.fill(x + 1, y + 1, x + w - 1, y + h - 3, hovered ? BTN_HOVER : BTN);
-			g.fill(x + 1, y + 1, x + w - 1, y + 2, PANEL_HI);
-		}
-	}
-
-	private static void slotBox(Gfx g, int x, int y, int bg) {
-		g.fill(x, y, x + CELL, y + CELL, SLOT_DARK);
-		g.fill(x + 1, y + 1, x + CELL, y + CELL, PANEL_HI);
-		g.fill(x + 1, y + 1, x + CELL - 1, y + CELL - 1, bg);
-	}
-
-	private static void groupMarker(Gfx g, int x, int y, boolean open) {
-		g.fill(x, y, x + 7, y + 7, OUTLINE);
-		g.fill(x + 1, y + 1, x + 6, y + 6, open ? 0xFF4E9A3A : 0xFFE0E0E0);
-		int c = open ? 0xFFFFFFFF : 0xFF202020;
-		g.fill(x + 2, y + 3, x + 5, y + 4, c);
-		if (!open) {
-			g.fill(x + 3, y + 2, x + 4, y + 5, c);
-		}
-	}
-
-	private static void drawCross(Gfx g, int x, int y) {
-		for (int i = 0; i < 7; i++) {
-			g.fill(x + i, y + i, x + i + 1, y + i + 1, TEXT);
-			g.fill(x + 6 - i, y + i, x + 7 - i, y + i + 1, TEXT);
-		}
-	}
-
-	private static void drawTrashIcon(Gfx g, int x, int y) {
-		int c = 0xFFEAEAEA;
-		g.fill(x + 5, y + 4, x + 13, y + 5, c); // lid
-		g.fill(x + 7, y + 3, x + 11, y + 4, c); // handle
-		g.fill(x + 6, y + 6, x + 12, y + 14, c); // can
-		g.fill(x + 7, y + 7, x + 8, y + 13, TRASH);
-		g.fill(x + 10, y + 7, x + 11, y + 13, TRASH);
+	private static void button(Gfx g, int x, int y, int w, int h, boolean hovered) {
+		g.sprite(hovered ? BUTTON_HOVER_S : BUTTON_S, x, y, w, h);
 	}
 }

@@ -13,6 +13,7 @@ def genCore = tasks.register('genCore', Sync) {
 }
 sourceSets.main.java.srcDir(layout.buildDirectory.dir('generated/core'))
 sourceSets.main.java.srcDir('../shared/java')
+sourceSets.main.resources.srcDir('../shared/resources')
 tasks.named('compileJava') { dependsOn genCore }
 tasks.withType(JavaCompile).configureEach { it.options.release = 21; it.options.encoding = 'UTF-8' }
 java { sourceCompatibility = JavaVersion.VERSION_21; targetCompatibility = JavaVersion.VERSION_21 }
