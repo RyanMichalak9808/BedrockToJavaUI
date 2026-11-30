@@ -49,7 +49,7 @@ tasks.register("remapGametestJar", net.fabricmc.loom.task.RemapJarTask) {
 }
 tasks.register("prodGameTest", net.fabricmc.loom.task.prod.ClientProductionRunTask) {
 	mods.from(configurations.prodMods)
-	mods.from(file("../dist/bedrockcreative-1.0.2+mc1.21.11-26.3.jar"))
+	mods.from(file("../dist/bedrockcreative-1.0.3+mc1.21.11-26.3.jar"))
 	mods.from(tasks.named("remapGametestJar"))
 	jvmArgs.add("-Dfabric.client.gametest")
 	runDir = layout.projectDirectory.dir("build/prodrun")

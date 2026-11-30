@@ -1,5 +1,10 @@
 Bedrock Edition style creative inventory for Fabric. **One jar works on both Minecraft 1.21.11 and 26.3.** It picks the right implementation at startup.
 
+### New in 1.0.3
+- The Bedrock menu is now a fixed, compact size about as tall as Java's creative menu, so switching between them no longer makes it jump to fill the screen
+- It dims the world behind it like Java's menu, instead of blurring it
+- Your player name moved to a tooltip on the player preview
+
 ### New in 1.0.2
 - Shift-clicking armor equips it, and shift-clicking a shield puts it in your offhand, if that slot is empty. This works from the item list and from your inventory, like Java's survival inventory.
 - Fixed a crash when you got disconnected while holding an item in the creative menu
@@ -12,7 +17,7 @@ Bedrock Edition style creative inventory for Fabric. **One jar works on both Min
 ### Install
 1. Install [Fabric Loader](https://fabricmc.net/use/) for Minecraft **1.21.11** or **26.3**.
 2. Put **Fabric API** for that version in your `mods` folder.
-3. Put `bedrockcreative-1.0.2+mc1.21.11-26.3.jar` in the same `mods` folder.
+3. Put `bedrockcreative-1.0.3+mc1.21.11-26.3.jar` in the same `mods` folder.
 
 The mod only needs to be on your game, not the server, and works on any server. 1.21.11 needs Java 21+, and 26.3 needs Java 25+ (the game's own requirements).
 

@@ -85,6 +85,7 @@ public abstract class BedrockCreativeScreen extends Screen {
 	private static final int TAB_W = 34;
 	private static final int TAB_H = 22;
 	private static final int STATUS_H = 12;
+	private static final int PANEL_H = 196;
 
 	// Remembered for the whole session, like Bedrock.
 	private static Category lastCategory = Category.CONSTRUCTION;
@@ -160,7 +161,9 @@ public abstract class BedrockCreativeScreen extends Screen {
 
 	private void layout() {
 		pw = PAD + LEFT_W + GAP + RIGHT_W + PAD;
-		ph = Mth.clamp(height - 10, 200, 262);
+		// Fixed size, matching the height of Java's creative menu (with its tabs), so switching
+		// between the two doesn't make the screen jump. Only shrinks if the window is tiny.
+		ph = Math.min(PANEL_H, height - 8);
 		px = (width - pw) / 2;
 		py = (height - ph) / 2;
 		closeX = px + pw - PAD - 13;
@@ -289,6 +292,12 @@ public abstract class BedrockCreativeScreen extends Screen {
 	@Override
 	public boolean isPauseScreen() {
 		return false;
+	}
+
+	/** Dims the world like vanilla inventory screens instead of blurring it, so switching from Java's menu is seamless. */
+	@Override
+	public boolean isInGameUi() {
+		return true;
 	}
 
 	@Override
@@ -903,13 +912,6 @@ public abstract class BedrockCreativeScreen extends Screen {
 		g.text(count, boxX + boxW - BOX_PAD - font.width(count), boxY + 5, TEXT_DIM, false);
 		g.text("Java", toggleX + 5, toggleY + 3, TEXT, false);
 		g.text(Component.translatable("container.inventory").getString(), rx, toggleY + 3, TEXT, false);
-		PSlot firstMain = pslotFor(9);
-		if (firstMain != null) {
-			g.text("Backpack", rx, firstMain.y - 10, TEXT_DIM, false);
-		}
-		String name = player.getName().getString();
-		int nameX = (modelX0 + modelX1) / 2 - font.width(name) / 2;
-		g.text(name, nameX, modelY1 + 3, TEXT, false);
 
 		// tab icons
 		Category[] cats = Category.values();
@@ -1031,10 +1033,13 @@ public abstract class BedrockCreativeScreen extends Screen {
 						Component.literal("Shift-click to clear inventory").withStyle(ChatFormatting.GRAY)), mx, my);
 			}
 		} else {
-			statusL = search.getValue().isBlank() ? "Tip: shift-click sends items to your inventory"
+			statusL = search.getValue().isBlank() ? "Shift-click: add to inventory"
 					: cells.size() + " results";
 			statusRColor = TEXT_DIM;
-			if (overToggle(mx, my)) {
+			if (in(mx, my, modelX0, modelY0, modelX1 - modelX0, modelY1 - modelY0)) {
+				statusL = player.getName().getString();
+				g.tooltip(List.of(player.getName()), mx, my);
+			} else if (overToggle(mx, my)) {
 				g.tooltip(List.of(Component.literal("Switch to the Java Edition creative menu")), mx, my);
 			} else if (in(mx, my, closeX, closeY, 13, 13)) {
 				g.tooltip(List.of(Component.translatable("gui.done")), mx, my);
