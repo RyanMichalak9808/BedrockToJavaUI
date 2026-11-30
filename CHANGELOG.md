@@ -1,0 +1,47 @@
+# Changelog
+
+All versions work on Minecraft **1.21.11** and **26.3** from a single jar. They need Fabric Loader and Fabric API.
+
+## 1.0.3
+### Changed
+- The Bedrock menu is now a fixed, compact size, about as tall as Java's creative menu, instead of growing to fill the window. Switching between the Java and Bedrock menus no longer makes it jump in size.
+- The world behind the menu is dimmed like Java's inventory screens, instead of blurred.
+- The item list shows 5 rows, the same as Java's creative menu.
+- Your player name is now shown in a tooltip on the player preview. The "Backpack" label was removed to fit the smaller size.
+- Shorter status-bar tip, so it no longer gets cut off.
+
+## 1.0.2
+### Added
+- Shift-clicking armor puts it straight into the matching armor slot, and shift-clicking a shield puts it in your offhand, if that slot is empty. This works from the item list and from your inventory, like Java's survival inventory. If the slot is taken, the item goes to your inventory as before.
+
+### Fixed
+- The game crashed if you were disconnected (kicked, server stopped) while holding an item in the creative menu.
+
+## 1.0.1
+### Added
+- Original hand-drawn Bedrock-style textures in a soft, low-glare palette:
+  - panels and title bar
+  - tabs and buttons
+  - slots, including group, opened-group, hover, selected hotbar and trash slots
+  - search field and scrollbar
+  - +/− group badges
+  - search, trash and close icons
+- Textures are regular GUI sprites, so resource packs can restyle them.
+- Right-clicking the search field clears it.
+
+### Changed
+- Smaller, quieter +/− badges on item groups.
+- Softer search field instead of a black box.
+
+## 1.0.0
+First release.
+- Replaces the Java creative inventory with a Bedrock Edition style menu.
+- Bedrock's categories (Construction, Equipment, Items, Nature) plus a Search tab.
+- Collapsible item groups (wool, stairs, logs, potions, enchanted books, and more). Opening a group scrolls it into view.
+- Tag-driven auto-grouping that includes modded items. Groups come from item variants, naming patterns (`*_stairs`), well-known tags (`#minecraft:planks`, `#c:gems`, `#c:ingots`, ...) and other shared tags.
+- Items from modded creative tabs are sorted into the matching Bedrock category.
+- Search by name, `@mod` or `#tag`.
+- Armor, offhand, player preview, inventory, hotbar and trash slot next to the item list.
+- Status bar showing the hovered item's name and the mod it comes from.
+- **Java** button to switch to the vanilla creative menu, and **B** button there to switch back. The choice is saved in `config/bedrockcreative.properties`.
+- Client-side only; works on any server.
