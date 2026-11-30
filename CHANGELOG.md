@@ -1,6 +1,6 @@
 # Changelog
 
-Versions follow pride versioning (PROUD.NORMAL.SHAME). All versions work on Minecraft **1.21.11** and **26.3** from a single jar. They need Fabric Loader and Fabric API.
+Versions follow pride versioning (PROUD.DEFAULT.SHAME). All versions work on Minecraft **1.21.11** and **26.3** from a single jar. They need Fabric Loader and Fabric API.
 
 ## 1.1.0
 ### Added

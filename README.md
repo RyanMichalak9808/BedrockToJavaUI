@@ -34,9 +34,12 @@ Needs JDK 25. Run `./build.sh`.
 - `./gradlew runClientGameTest` (dev) and `./gradlew prodGameTest` (merged jar, production launch) in either version folder run the automated in-game test. Use `xvfb-run` on a headless machine.
 
 ## Versioning
-This project uses [pride versioning](https://pridever.org/): **PROUD.NORMAL.SHAME**.
-- **Proud**: a release we're proud of, like a big feature set or redesign
-- **Normal**: a regular release with new features or improvements
-- **Shame**: fixes for things that shouldn't have shipped broken
+This project uses [pride versioning](https://pridever.org/): **PROUD.DEFAULT.SHAME**.
+
+![Pride versioning: 2.7.123 = proud . default . shame](docs/pride-versioning.png)
+
+- **Proud**: bump when we're proud of the release, like a big feature set or redesign
+- **Default**: just normal, okay releases with new features or improvements
+- **Shame**: bump when fixing things too embarrassing to admit
 
 Versions keep the usual three-number form, so loaders and mod sites sort them correctly.
