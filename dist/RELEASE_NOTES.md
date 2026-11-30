@@ -1,6 +1,6 @@
 Bedrock Edition style creative inventory for Fabric. **One jar works on both Minecraft 1.21.11 and 26.3.** It picks the right implementation at startup.
 
-### New in 1.0.4
+### New in 1.1.0
 - New **No Flight Drift** switch: while flying, letting go of the movement keys stops you on the spot instead of gliding to a halt (same for up and down). Press **N** to toggle it; you can rebind it under Options → Controls → Key Binds → Bedrock Creative. It's off by default and remembered between sessions.
 
 ### New in 1.0.3
@@ -20,7 +20,7 @@ Bedrock Edition style creative inventory for Fabric. **One jar works on both Min
 ### Install
 1. Install [Fabric Loader](https://fabricmc.net/use/) for Minecraft **1.21.11** or **26.3**.
 2. Put **Fabric API** for that version in your `mods` folder.
-3. Put `bedrockcreative-1.0.4+mc1.21.11-26.3.jar` in the same `mods` folder.
+3. Put `bedrockcreative-1.1.0+mc1.21.11-26.3.jar` in the same `mods` folder.
 
 The mod only needs to be on your game, not the server, and works on any server. 1.21.11 needs Java 21+, and 26.3 needs Java 25+ (the game's own requirements).
 

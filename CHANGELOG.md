@@ -2,7 +2,7 @@
 
 All versions work on Minecraft **1.21.11** and **26.3** from a single jar. They need Fabric Loader and Fabric API.
 
-## 1.0.4
+## 1.1.0
 ### Added
 - **No Flight Drift** switch. While flying in creative or spectator, letting go of the movement keys stops you on the spot instead of gliding to a halt. Releasing jump or sneak stops vertical movement the same way.
 - Toggle it with **N**, rebindable under Options → Controls → Key Binds → Bedrock Creative. A message above the hotbar shows whether drift is on or off.

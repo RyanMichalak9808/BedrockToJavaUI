@@ -1,7 +1,7 @@
 # Bedrock Creative Inventory (Fabric, Minecraft 1.21.11 + 26.3)
 
 Replaces the Java Edition creative inventory with a Bedrock Edition style menu.
-One jar, `dist/bedrockcreative-1.0.4+mc1.21.11-26.3.jar`, works on both versions.
+One jar, `dist/bedrockcreative-1.1.0+mc1.21.11-26.3.jar`, works on both versions.
 
 ![screenshot](dist/screenshot-26.3.png)
 
