@@ -17,6 +17,9 @@ public interface Platform {
 	/** Opens the Bedrock-style creative inventory. */
 	void openBedrockCreative();
 
+	/** Shows a short message above the hotbar. */
+	void overlayMessage(net.minecraft.client.player.LocalPlayer player, net.minecraft.network.chat.Component message);
+
 	final class Holder {
 		public static Platform INSTANCE;
 

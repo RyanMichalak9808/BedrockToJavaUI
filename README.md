@@ -1,7 +1,7 @@
 # Bedrock Creative Inventory (Fabric, Minecraft 1.21.11 + 26.3)
 
 Replaces the Java Edition creative inventory with a Bedrock Edition style menu.
-One jar, `dist/bedrockcreative-1.0.3+mc1.21.11-26.3.jar`, works on both versions.
+One jar, `dist/bedrockcreative-1.0.4+mc1.21.11-26.3.jar`, works on both versions.
 
 ![screenshot](dist/screenshot-26.3.png)
 
@@ -19,6 +19,7 @@ One jar, `dist/bedrockcreative-1.0.3+mc1.21.11-26.3.jar`, works on both versions
   A mod's ruby tagged `#c:gems` therefore lands in the same **Gems** group as diamond and emerald. Items from modded creative tabs are also sorted into the matching Bedrock category, instead of all going under Items.
 - Search box: type to filter, use `@mod` to filter by mod and `#tag` to filter by tag. Press `/` or Ctrl+F to focus it.
 - **Original hand-drawn textures** in a soft, low-glare Bedrock style: panels, title bar, tabs, buttons, slots, search field, scrollbar, group badges, and search, trash and close icons. They're drawn pixel by pixel by `tools/gen_textures.py` (no Mojang files used or traced) and stored as regular GUI sprites under `assets/bedrockcreative/textures/gui/sprites`, so resource packs can restyle them.
+- **No Flight Drift** switch (press **N**, rebindable in Controls): while flying, letting go of the movement keys stops you instantly instead of gliding. Saved as `noFlightDrift` in the config.
 - Bedrock-style details: a title bar with a close button, tabs that connect to the content area, a category header with group and item counts, a status bar naming the hovered item and its mod, armor/shield slot icons, a highlight on the selected hotbar slot, and the player's name under the preview.
 - Armor, offhand, player preview, 27-slot inventory, hotbar and a trash slot in one view.
 - Left-click: full stack · right-click: one item · middle-click: full stack · shift-click: send straight to inventory

@@ -13,6 +13,7 @@ import net.fabricmc.loader.api.FabricLoader;
 public final class Config {
 	private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("bedrockcreative.properties");
 	private static boolean bedrockMode = true;
+	private static boolean noFlightDrift = false;
 
 	private Config() {
 	}
@@ -26,6 +27,16 @@ public final class Config {
 		save();
 	}
 
+	/** When true, creative/spectator flight stops as soon as you let go of the movement keys. */
+	public static boolean noFlightDrift() {
+		return noFlightDrift;
+	}
+
+	public static void setNoFlightDrift(boolean value) {
+		noFlightDrift = value;
+		save();
+	}
+
 	public static void load() {
 		if (!Files.exists(FILE)) {
 			save();
@@ -35,6 +46,7 @@ public final class Config {
 		try (Reader r = Files.newBufferedReader(FILE)) {
 			p.load(r);
 			bedrockMode = !"false".equalsIgnoreCase(p.getProperty("bedrockMode", "true").trim());
+			noFlightDrift = "true".equalsIgnoreCase(p.getProperty("noFlightDrift", "false").trim());
 		} catch (IOException e) {
 			BedrockCreativeClient.LOGGER.warn("Could not read {}", FILE, e);
 		}
@@ -43,10 +55,11 @@ public final class Config {
 	private static void save() {
 		Properties p = new Properties();
 		p.setProperty("bedrockMode", Boolean.toString(bedrockMode));
+		p.setProperty("noFlightDrift", Boolean.toString(noFlightDrift));
 		try {
 			Files.createDirectories(FILE.getParent());
 			try (Writer w = Files.newBufferedWriter(FILE)) {
-				p.store(w, "Bedrock Creative Inventory - set bedrockMode=false to use the Java creative menu");
+				p.store(w, "Bedrock Creative Inventory - bedrockMode=false uses the Java creative menu; noFlightDrift=true stops flight momentum");
 			}
 		} catch (IOException e) {
 			BedrockCreativeClient.LOGGER.warn("Could not write {}", FILE, e);

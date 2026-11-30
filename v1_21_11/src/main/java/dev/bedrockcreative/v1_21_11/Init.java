@@ -1,7 +1,10 @@
 package dev.bedrockcreative.v1_21_11;
 
 import dev.bedrockcreative.Config;
+import dev.bedrockcreative.v1_21_11.core.FlightDrift;
 import dev.bedrockcreative.v1_21_11.core.Platform;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.client.Minecraft;
@@ -16,6 +19,8 @@ import net.minecraft.world.item.ItemStack;
 public final class Init implements Platform {
 	public static void init() {
 		Platform.Holder.INSTANCE = new Init();
+		KeyBindingHelper.registerKeyBinding(FlightDrift.TOGGLE_KEY);
+		ClientTickEvents.END_CLIENT_TICK.register(FlightDrift::onEndTick);
 		ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
 			if (!(screen instanceof CreativeModeInventoryScreen) || client.player == null) {
 				return;
@@ -56,5 +61,10 @@ public final class Init implements Platform {
 		if (mc.player != null) {
 			mc.setScreen(new BedrockScreen(mc.player));
 		}
+	}
+
+	@Override
+	public void overlayMessage(net.minecraft.client.player.LocalPlayer player, Component message) {
+		player.displayClientMessage(message, true);
 	}
 }

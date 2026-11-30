@@ -16,6 +16,8 @@ import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.core.registries.BuiltInRegistries;
 import java.util.List;
 import dev.bedrockcreative.v1_21_11.core.Catalog;
+import dev.bedrockcreative.v1_21_11.core.FlightDrift;
+import dev.bedrockcreative.Config;
 
 public class BedrockCreativeGameTest implements FabricClientGameTest {
 	private static BedrockCreativeScreen screen(Minecraft mc) {
@@ -202,6 +204,28 @@ public class BedrockCreativeGameTest implements FabricClientGameTest {
 			ctx.getInput().pressKey(o -> o.keyInventory);
 			ctx.waitFor(mc -> mc.screen == null);
 			check(true, "inventory key closes the screen");
+
+			// Flight drift toggle: the keybind turns it on, and flying then stops dead on key release.
+			check(!Config.noFlightDrift(), "flight drift removal is off by default");
+			check(ctx.computeOnClient(mc -> FlightDrift.CATEGORY.label().getString().equals("Bedrock Creative")
+					&& net.minecraft.network.chat.Component.translatable(FlightDrift.TOGGLE_KEY.getName()).getString().equals("Toggle Flight Drift")),
+					"Controls shows a 'Bedrock Creative' section with 'Toggle Flight Drift'");
+			ctx.getInput().pressKey(FlightDrift.TOGGLE_KEY);
+			ctx.waitTicks(2);
+			check(Config.noFlightDrift(), "the keybind turns flight drift removal on");
+			ctx.runOnClient(mc -> {
+				mc.player.getAbilities().flying = true;
+				mc.player.setDeltaMovement(0.6, 0.3, 0.6);
+			});
+			ctx.waitTicks(2);
+			double stopped = ctx.computeOnClient(mc -> mc.player.getDeltaMovement().length());
+			check(stopped < 0.001, "with the switch on, flight stops when no keys are held (speed " + stopped + ")");
+			ctx.getInput().pressKey(FlightDrift.TOGGLE_KEY);
+			ctx.waitTicks(2);
+			ctx.runOnClient(mc -> mc.player.setDeltaMovement(0.6, 0, 0.6));
+			ctx.waitTicks(2);
+			double drifting = ctx.computeOnClient(mc -> Math.hypot(mc.player.getDeltaMovement().x, mc.player.getDeltaMovement().z));
+			check(!Config.noFlightDrift() && drifting > 0.1, "with the switch off, flight still drifts (speed " + drifting + ")");
 		}
 	}
 }
