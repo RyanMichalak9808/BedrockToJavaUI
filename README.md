@@ -32,3 +32,11 @@ Needs JDK 25. Run `./build.sh`.
 - `shared/resources/` holds the textures; run `python3 tools/gen_textures.py` to redraw them after editing the designs.
 - `core/` holds the shared UI logic. It's compiled into each version's package, and the two halves are merged into one jar.
 - `./gradlew runClientGameTest` (dev) and `./gradlew prodGameTest` (merged jar, production launch) in either version folder run the automated in-game test. Use `xvfb-run` on a headless machine.
+
+## Versioning
+This project uses [pride versioning](https://pridever.org/): **PROUD.NORMAL.SHAME**.
+- **Proud**: a release we're proud of, like a big feature set or redesign
+- **Normal**: a regular release with new features or improvements
+- **Shame**: fixes for things that shouldn't have shipped broken
+
+Versions keep the usual three-number form, so loaders and mod sites sort them correctly.
