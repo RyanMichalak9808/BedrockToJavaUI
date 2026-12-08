@@ -5,3 +5,8 @@ run/
 .idea/
 *.iml
 out/
+
+# Release jars and the Gradle wrapper are meant to be committed, even if a
+# global gitignore (common in Java setups) ignores *.jar.
+!dist/*.jar
+!**/gradle/wrapper/gradle-wrapper.jar
