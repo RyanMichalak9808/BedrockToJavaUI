@@ -3,6 +3,7 @@ package dev.bedrockcreative.core;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -20,7 +21,8 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.client.gui.screens.inventory.CreativeInventoryListener;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
@@ -95,7 +97,17 @@ public abstract class BedrockCreativeScreen extends Screen {
 	protected final LocalPlayer player;
 	private final Catalog catalog = new Catalog();
 	private Category category = lastCategory;
-	private ItemStack carried = ItemStack.EMPTY;
+	private CreativeInventoryListener listener;
+	// vanilla AbstractContainerScreen click state
+	private Target lastClickTarget;
+	private boolean doubleclick;
+	private boolean skipNextRelease;
+	private boolean isQuickCrafting;
+	private int quickCraftingButton;
+	private int quickCraftingType;
+	private int quickCraftingRemainder;
+	private final Set<Integer> quickCraftSlots = new LinkedHashSet<>();
+	private ItemStack lastQuickMoved = ItemStack.EMPTY;
 	private List<Cell> cells = List.of();
 	private int scrollRow;
 	private boolean draggingScroll;
@@ -139,6 +151,12 @@ public abstract class BedrockCreativeScreen extends Screen {
 	@Override
 	protected void init() {
 		player.containerMenu = player.inventoryMenu;
+		// Same as vanilla's creative screen: slot changes are sent to the server as creative slot packets.
+		if (listener != null) {
+			player.inventoryMenu.removeSlotListener(listener);
+		}
+		listener = new CreativeInventoryListener(minecraft);
+		player.inventoryMenu.addSlotListener(listener);
 		Catalog.refreshTabs(player, minecraft.options.operatorItemsTab().get());
 		catalog.rebuild();
 		layout();
@@ -311,13 +329,22 @@ public abstract class BedrockCreativeScreen extends Screen {
 		SCROLL.put(category, scrollRow);
 		// When the screen closes because we disconnected there is nowhere to send the item; drop it
 		// silently instead of crashing (vanilla's creative screen also just discards it).
-		if (!carried.isEmpty() && minecraft.gameMode != null && minecraft.getConnection() != null) {
-			ItemStack rest = insertIntoInventory(carried);
+		boolean connected = minecraft.gameMode != null && minecraft.getConnection() != null;
+		if (!connected && listener != null) {
+			player.inventoryMenu.removeSlotListener(listener);
+			listener = null;
+		}
+		if (!carried().isEmpty() && connected) {
+			ItemStack rest = insertIntoInventory(carried());
 			if (!rest.isEmpty() && player.canDropItems()) {
 				drop(rest);
 			}
 		}
-		carried = ItemStack.EMPTY;
+		setCarried(ItemStack.EMPTY);
+		if (listener != null) {
+			player.inventoryMenu.removeSlotListener(listener);
+			listener = null;
+		}
 		super.removed();
 	}
 
@@ -330,9 +357,7 @@ public abstract class BedrockCreativeScreen extends Screen {
 	private void setSlot(int index, ItemStack stack) {
 		ItemStack s = stack.isEmpty() ? ItemStack.EMPTY : stack.copy();
 		slot(index).set(s);
-		if (minecraft.gameMode != null) {
-			minecraft.gameMode.handleCreativeModeItemAdd(s, index);
-		}
+		player.inventoryMenu.broadcastChanges(); // the creative listener sends the change to the server
 	}
 
 	private void drop(ItemStack stack) {
@@ -345,8 +370,6 @@ public abstract class BedrockCreativeScreen extends Screen {
 	}
 
 	private static final int[] HOTBAR_THEN_MAIN = range(36, 45, 9, 36);
-	private static final int[] MAIN_ONLY = range(9, 36);
-	private static final int[] HOTBAR_ONLY = range(36, 45);
 
 	private static int[] range(int... bounds) {
 		List<Integer> l = new ArrayList<>();
@@ -388,28 +411,6 @@ public abstract class BedrockCreativeScreen extends Screen {
 			}
 		}
 		return rest.isEmpty() ? ItemStack.EMPTY : rest;
-	}
-
-	/**
-	 * Where shift-click should equip this item, like vanilla's survival inventory: armor to its
-	 * armor slot, shields (and other offhand items) to the offhand. Returns the inventory-menu
-	 * slot index, or -1 if it is not equipment or that slot is already taken.
-	 */
-	private int equipTarget(ItemStack stack) {
-		if (stack.isEmpty()) {
-			return -1;
-		}
-		EquipmentSlot eq = player.getEquipmentSlotForItem(stack);
-		int target;
-		if (eq.getType() == EquipmentSlot.Type.HUMANOID_ARMOR) {
-			target = 8 - eq.getIndex(); // HEAD -> 5, CHEST -> 6, LEGS -> 7, FEET -> 8
-		} else if (eq == EquipmentSlot.OFFHAND) {
-			target = 45;
-		} else {
-			return -1;
-		}
-		Slot sl = slot(target);
-		return sl.getItem().isEmpty() && sl.mayPlace(stack) ? target : -1;
 	}
 
 	private ItemStack insertIntoInventory(ItemStack stack) {
@@ -463,21 +464,89 @@ public abstract class BedrockCreativeScreen extends Screen {
 	}
 
 	// ------------------------------------------------------------------ input
+	//
+	// Click handling is a port of vanilla's AbstractContainerScreen (drag-to-split, double-click
+	// collect, hotbar/offhand keys, pick and drop keys) and CreativeModeInventoryScreen.slotClicked
+	// (the item-list rules), so every click does what it does in Java's creative menu. Clicks on the
+	// player's slots run vanilla's own InventoryMenu click logic.
+
+	private enum TargetKind { PLAYER, CATALOG, TRASH }
+
+	/** A clickable slot: a player slot (by inventory-menu index), an item-list cell, or the trash. */
+	private record Target(TargetKind kind, int index) {
+	}
+
+	private ItemStack carried() {
+		return player.inventoryMenu.getCarried();
+	}
+
+	private void setCarried(ItemStack stack) {
+		player.inventoryMenu.setCarried(stack);
+	}
+
+	/** Vanilla's container button numbers (0 left, 1 right, 2 middle), whatever the mouse API calls them. */
+	private static int containerButton(int mouseButton) {
+		if (mouseButton == InputConstants.MOUSE_BUTTON_LEFT) {
+			return 0;
+		}
+		if (mouseButton == InputConstants.MOUSE_BUTTON_RIGHT) {
+			return 1;
+		}
+		if (mouseButton == InputConstants.MOUSE_BUTTON_MIDDLE) {
+			return 2;
+		}
+		return mouseButton;
+	}
+
+	private Target targetAt(double mx, double my) {
+		PSlot ps = pslotAt(mx, my);
+		if (ps != null) {
+			return new Target(TargetKind.PLAYER, ps.index);
+		}
+		if (overTrash(mx, my)) {
+			return new Target(TargetKind.TRASH, 0);
+		}
+		if (in(mx, my, gridX, gridY, COLS * CELL, gridRows * CELL)) {
+			int col = (int) ((mx - gridX) / CELL);
+			int row = (int) ((my - gridY) / CELL) + scrollRow;
+			int idx = row * COLS + col;
+			// Group headers are buttons, not slots; empty cells act like vanilla's empty picker slots.
+			if (idx < cells.size() && cells.get(idx).isHeader()) {
+				return null;
+			}
+			return new Target(TargetKind.CATALOG, idx);
+		}
+		return null;
+	}
+
+	private ItemStack itemAt(Target t) {
+		if (t == null) {
+			return ItemStack.EMPTY;
+		}
+		return switch (t.kind) {
+			case PLAYER -> slot(t.index).getItem();
+			case CATALOG -> t.index < cells.size() ? cells.get(t.index).stack : ItemStack.EMPTY;
+			case TRASH -> ItemStack.EMPTY;
+		};
+	}
+
+	private boolean clickedOutside(double mx, double my) {
+		return !in(mx, my, px, py, pw, ph);
+	}
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
 		double mx = event.x();
 		double my = event.y();
-		int button = event.button();
-		boolean shift = event.hasShiftDown();
 
+		// --- our own widgets first
 		if (in(mx, my, fieldX, fieldY, fieldW, FIELD_H)) {
 			setFocused(search);
 			search.setFocused(true);
 			if (search.isMouseOver(mx, my)) {
 				super.mouseClicked(event, doubleClick);
 			}
-			if (button == 1) {
+			if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
 				search.setValue("");
 			}
 			return true;
@@ -486,7 +555,6 @@ public abstract class BedrockCreativeScreen extends Screen {
 			search.setFocused(false);
 			setFocused(null);
 		}
-
 		int tab = tabAt(mx, my);
 		if (tab >= 0) {
 			selectCategory(Category.values()[tab]);
@@ -506,154 +574,308 @@ public abstract class BedrockCreativeScreen extends Screen {
 			dragScroll(my);
 			return true;
 		}
-		if (in(mx, my, gridX, gridY, COLS * CELL, gridRows * CELL)) {
-			int idx = cellIndexAt(mx, my);
-			if (idx >= 0) {
-				clickCell(cells.get(idx), button, shift);
-			} else {
-				carried = ItemStack.EMPTY;
+		int cellIdx = cellIndexAt(mx, my);
+		if (cellIdx >= 0 && cells.get(cellIdx).isHeader()) {
+			toggleGroup(cells.get(cellIdx));
+			return true;
+		}
+
+		// --- vanilla AbstractContainerScreen.mouseClicked
+		Target t = targetAt(mx, my);
+		boolean cloning = minecraft.options.keyPickItem.matchesMouse(event) && player.hasInfiniteMaterials();
+		doubleclick = t != null && t.equals(lastClickTarget) && doubleClick;
+		skipNextRelease = false;
+		int b = event.button();
+		if (b != InputConstants.MOUSE_BUTTON_LEFT && b != InputConstants.MOUSE_BUTTON_RIGHT && !cloning) {
+			checkHotbarMouseClicked(event, t);
+		} else {
+			int slotId = t != null ? 0 : -1;
+			if (clickedOutside(mx, my)) {
+				slotId = -999;
 			}
-			return true;
-		}
-		PSlot ps = pslotAt(mx, my);
-		if (ps != null) {
-			clickSlot(ps.index, button, shift);
-			return true;
-		}
-		if (overTrash(mx, my)) {
-			if (!carried.isEmpty()) {
-				carried = ItemStack.EMPTY;
-			} else if (shift) {
-				for (int i = 1; i <= 45; i++) {
-					if (!slot(i).getItem().isEmpty()) {
-						setSlot(i, ItemStack.EMPTY);
+			if (slotId != -1 && !isQuickCrafting) {
+				if (carried().isEmpty()) {
+					if (cloning) {
+						slotClicked(t, slotId, containerButton(b), Click.CLONE);
+					} else {
+						boolean quickKey = slotId != -999 && event.hasShiftDown();
+						Click click = Click.PICKUP;
+						if (quickKey) {
+							lastQuickMoved = itemAt(t).copy();
+							click = Click.QUICK_MOVE;
+						} else if (slotId == -999) {
+							click = Click.THROW;
+						}
+						slotClicked(t, slotId, containerButton(b), click);
+					}
+					skipNextRelease = true;
+				} else {
+					isQuickCrafting = true;
+					quickCraftingButton = b;
+					quickCraftSlots.clear();
+					if (b == InputConstants.MOUSE_BUTTON_LEFT) {
+						quickCraftingType = 0;
+					} else if (b == InputConstants.MOUSE_BUTTON_RIGHT) {
+						quickCraftingType = 1;
+					} else if (cloning) {
+						quickCraftingType = 2;
 					}
 				}
 			}
-			return true;
 		}
-		if (!in(mx, my, px, py, pw, ph)) {
-			if (!carried.isEmpty() && player.canDropItems()) {
-				if (button == 1) {
-					drop(carried.split(1));
-				} else {
-					drop(carried);
-					carried = ItemStack.EMPTY;
-				}
-			}
-			return true;
-		}
+		lastClickTarget = t;
 		return true;
 	}
 
-	private void clickCell(Cell cell, int button, boolean shift) {
-		if (cell.isHeader()) {
-			Set<String> open = expanded(category);
-			boolean opening = !open.remove(cell.group.key);
-			if (opening) {
-				open.add(cell.group.key);
-			}
-			refreshCells(false);
-			if (opening) {
-				// Like Bedrock: bring the freshly opened group into view.
-				for (int i = 0; i < cells.size(); i++) {
-					if (cells.get(i).isHeader() && cells.get(i).group == cell.group) {
-						int headerRow = i / COLS;
-						int lastRow = (i + cell.group.items.size()) / COLS;
-						if (lastRow >= scrollRow + gridRows) {
-							scrollRow = Mth.clamp(Math.min(headerRow, lastRow - gridRows + 1), 0, maxScroll());
-						}
-						break;
+	private void toggleGroup(Cell cell) {
+		Set<String> open = expanded(category);
+		boolean opening = !open.remove(cell.group.key);
+		if (opening) {
+			open.add(cell.group.key);
+		}
+		refreshCells(false);
+		if (opening) {
+			// Like Bedrock: bring the freshly opened group into view.
+			for (int i = 0; i < cells.size(); i++) {
+				if (cells.get(i).isHeader() && cells.get(i).group == cell.group) {
+					int headerRow = i / COLS;
+					int lastRow = (i + cell.group.items.size()) / COLS;
+					if (lastRow >= scrollRow + gridRows) {
+						scrollRow = Mth.clamp(Math.min(headerRow, lastRow - gridRows + 1), 0, maxScroll());
 					}
+					break;
+				}
+			}
+		}
+	}
+
+	private void checkHotbarMouseClicked(MouseButtonEvent event, Target t) {
+		if (t != null && carried().isEmpty()) {
+			if (minecraft.options.keySwapOffhand.matchesMouse(event)) {
+				slotClicked(t, 0, 40, Click.SWAP);
+				return;
+			}
+			for (int i = 0; i < 9; i++) {
+				if (minecraft.options.keyHotbarSlots[i].matchesMouse(event)) {
+					slotClicked(t, 0, i, Click.SWAP);
+				}
+			}
+		}
+	}
+
+	@Override
+	public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+		if (draggingScroll) {
+			dragScroll(event.y());
+			return true;
+		}
+		Target t = targetAt(event.x(), event.y());
+		ItemStack c = carried();
+		if (t != null && t.kind == TargetKind.PLAYER && shouldAddSlotToQuickCraft(slot(t.index), c)
+				&& quickCraftSlots.add(t.index)) {
+			recalculateQuickCraftRemaining();
+			return true;
+		}
+		return t == null && c.isEmpty() ? super.mouseDragged(event, dx, dy) : true;
+	}
+
+	@Override
+	public boolean mouseReleased(MouseButtonEvent event) {
+		if (draggingScroll) {
+			draggingScroll = false;
+			return true;
+		}
+		// --- vanilla AbstractContainerScreen.mouseReleased
+		double mx = event.x();
+		double my = event.y();
+		Target t = targetAt(mx, my);
+		int slotId = t != null ? 0 : -1;
+		if (clickedOutside(mx, my)) {
+			slotId = -999;
+		}
+		int b = event.button();
+		int cb = containerButton(b);
+		if (doubleclick && t != null && t.kind == TargetKind.PLAYER && b == InputConstants.MOUSE_BUTTON_LEFT
+				&& player.inventoryMenu.canTakeItemForPickAll(ItemStack.EMPTY, slot(t.index))) {
+			if (event.hasShiftDown()) {
+				if (!lastQuickMoved.isEmpty()) {
+					Slot clicked = slot(t.index);
+					for (PSlot p : pslots) {
+						Slot target = slot(p.index);
+						if (target.mayPickup(player) && target.hasItem() && target.container == clicked.container
+								&& AbstractContainerMenu.canItemQuickReplace(target, lastQuickMoved, true)) {
+							slotClicked(new Target(TargetKind.PLAYER, p.index), 0, cb, Click.QUICK_MOVE);
+						}
+					}
+				}
+			} else {
+				slotClicked(t, slotId, cb, Click.PICKUP_ALL);
+			}
+			doubleclick = false;
+		} else {
+			if (isQuickCrafting && quickCraftingButton != b) {
+				isQuickCrafting = false;
+				quickCraftSlots.clear();
+				skipNextRelease = true;
+				return true;
+			}
+			if (skipNextRelease) {
+				skipNextRelease = false;
+				return true;
+			}
+			if (isQuickCrafting && !quickCraftSlots.isEmpty()) {
+				quickCraftToSlots();
+			} else if (!carried().isEmpty()) {
+				if (minecraft.options.keyPickItem.matchesMouse(event)) {
+					slotClicked(t, slotId, cb, Click.CLONE);
+				} else {
+					boolean quickKey = slotId != -999 && event.hasShiftDown();
+					if (quickKey) {
+						lastQuickMoved = itemAt(t).copy();
+					}
+					slotClicked(t, slotId, cb, quickKey ? Click.QUICK_MOVE : Click.PICKUP);
+				}
+			}
+		}
+		isQuickCrafting = false;
+		return true;
+	}
+
+	private boolean shouldAddSlotToQuickCraft(Slot slot, ItemStack c) {
+		return isQuickCrafting
+				&& !c.isEmpty()
+				&& (c.getCount() > quickCraftSlots.size() || quickCraftingType == 2)
+				&& AbstractContainerMenu.canItemQuickReplace(slot, c, true)
+				&& slot.mayPlace(c)
+				&& player.inventoryMenu.canDragTo(slot);
+	}
+
+	private static int quickCraftPlaceCount(int slots, int type, ItemStack stack) {
+		return switch (type) {
+			case 0 -> Mth.floor((float) stack.getCount() / slots);
+			case 1 -> 1;
+			case 2 -> stack.getMaxStackSize();
+			default -> stack.getCount();
+		};
+	}
+
+	private void recalculateQuickCraftRemaining() {
+		ItemStack c = carried();
+		if (!c.isEmpty() && isQuickCrafting) {
+			if (quickCraftingType == 2) {
+				quickCraftingRemainder = c.getMaxStackSize();
+			} else {
+				quickCraftingRemainder = c.getCount();
+				for (int index : quickCraftSlots) {
+					Slot s = slot(index);
+					int carry = s.getItem().isEmpty() ? 0 : s.getItem().getCount();
+					int maxSize = Math.min(c.getMaxStackSize(), s.getMaxStackSize(c));
+					int newCount = Math.min(quickCraftPlaceCount(quickCraftSlots.size(), quickCraftingType, c) + carry, maxSize);
+					quickCraftingRemainder -= newCount - carry;
+				}
+			}
+		}
+	}
+
+	private void quickCraftToSlots() {
+		slotClicked(null, -999, AbstractContainerMenu.getQuickcraftMask(0, quickCraftingType), Click.QUICK_CRAFT);
+		for (int index : quickCraftSlots) {
+			slotClicked(new Target(TargetKind.PLAYER, index), 0, AbstractContainerMenu.getQuickcraftMask(1, quickCraftingType), Click.QUICK_CRAFT);
+		}
+		slotClicked(null, -999, AbstractContainerMenu.getQuickcraftMask(2, quickCraftingType), Click.QUICK_CRAFT);
+	}
+
+	/** Port of CreativeModeInventoryScreen.slotClicked. */
+	private void slotClicked(Target t, int slotId, int button, Click click) {
+		boolean quickKey = click == Click.QUICK_MOVE;
+		if (slotId == -999 && click == Click.PICKUP) {
+			click = Click.THROW;
+		}
+		if (click == Click.THROW && !player.canDropItems()) {
+			return;
+		}
+		if (t == null) {
+			if (click == Click.QUICK_CRAFT) {
+				Platform.Holder.INSTANCE.menuClick(player.inventoryMenu, slotId, button, click, player);
+				player.inventoryMenu.broadcastChanges();
+			} else if (!carried().isEmpty() && slotId == -999) {
+				if (button == 0) {
+					drop(carried());
+					setCarried(ItemStack.EMPTY);
+				}
+				if (button == 1) {
+					drop(carried().split(1));
 				}
 			}
 			return;
 		}
-		ItemStack s = cell.stack;
-		ItemStack full = s.copyWithCount(s.getMaxStackSize());
-		if (button == 2) {
-			carried = full;
-		} else if (shift) {
-			int equip = equipTarget(full);
-			if (equip >= 0) {
-				setSlot(equip, full.copyWithCount(Math.min(full.getCount(), slot(equip).getMaxStackSize(full))));
-			} else {
-				insertIntoInventory(full);
+		switch (t.kind) {
+			case TRASH -> {
+				if (quickKey) {
+					for (int i = 0; i < player.inventoryMenu.slots.size(); i++) {
+						slot(i).set(ItemStack.EMPTY);
+					}
+					player.inventoryMenu.broadcastChanges();
+				} else {
+					setCarried(ItemStack.EMPTY);
+				}
 			}
-		} else if (carried.isEmpty()) {
-			carried = button == 1 ? s.copyWithCount(1) : full;
-		} else if (ItemStack.isSameItemSameComponents(carried, s)) {
-			if (button == 0) {
-				carried.setCount(Math.min(carried.getCount() + 1, carried.getMaxStackSize()));
-			} else {
-				carried.shrink(1);
+			case PLAYER -> {
+				Slot s = slot(t.index);
+				if (!s.mayPickup(player)) {
+					return;
+				}
+				if (click == Click.THROW && s.hasItem()) {
+					drop(s.remove(button == 0 ? 1 : s.getItem().getMaxStackSize()));
+				} else {
+					Platform.Holder.INSTANCE.menuClick(player.inventoryMenu, t.index, button, click, player);
+				}
+				player.inventoryMenu.broadcastChanges();
 			}
-		} else {
-			carried = ItemStack.EMPTY;
-		}
-	}
-
-	private void clickSlot(int index, int button, boolean shift) {
-		Slot sl = slot(index);
-		ItemStack cur = sl.getItem().copy();
-
-		if (shift && carried.isEmpty()) {
-			if (cur.isEmpty()) {
-				return;
+			case CATALOG -> {
+				if (click == Click.QUICK_CRAFT) {
+					return;
+				}
+				ItemStack c = carried();
+				ItemStack clicked = itemAt(t);
+				if (click == Click.SWAP) {
+					if (!clicked.isEmpty()) {
+						player.getInventory().setItem(button, clicked.copyWithCount(clicked.getMaxStackSize()));
+						player.inventoryMenu.broadcastChanges();
+					}
+					return;
+				}
+				if (click == Click.CLONE) {
+					if (c.isEmpty() && !clicked.isEmpty()) {
+						setCarried(clicked.copyWithCount(clicked.getMaxStackSize()));
+					}
+					return;
+				}
+				if (click == Click.THROW) {
+					if (!clicked.isEmpty()) {
+						drop(clicked.copyWithCount(button == 0 ? 1 : clicked.getMaxStackSize()));
+					}
+					return;
+				}
+				if (!c.isEmpty() && !clicked.isEmpty() && ItemStack.isSameItemSameComponents(c, clicked)) {
+					if (button == 0) {
+						if (quickKey) {
+							c.setCount(c.getMaxStackSize());
+						} else if (c.getCount() < c.getMaxStackSize()) {
+							c.grow(1);
+						}
+					} else {
+						c.shrink(1);
+					}
+				} else if (!clicked.isEmpty() && c.isEmpty()) {
+					int count = quickKey ? clicked.getMaxStackSize() : clicked.getCount();
+					setCarried(clicked.copyWithCount(count));
+				} else if (button == 0) {
+					setCarried(ItemStack.EMPTY);
+				} else if (!c.isEmpty()) {
+					c.shrink(1);
+				}
 			}
-			int equip = index >= 9 && index <= 44 ? equipTarget(cur) : -1;
-			if (equip >= 0) {
-				int n = Math.min(cur.getCount(), slot(equip).getMaxStackSize(cur));
-				setSlot(equip, cur.split(n));
-				setSlot(index, cur);
-				return;
-			}
-			int[] targets = index >= 36 && index <= 44 ? MAIN_ONLY : index >= 9 && index <= 35 ? HOTBAR_ONLY : HOTBAR_THEN_MAIN;
-			setSlot(index, ItemStack.EMPTY);
-			ItemStack rest = insertInto(cur, targets);
-			if (!rest.isEmpty()) {
-				setSlot(index, rest);
-			}
-			return;
-		}
-		if (button == 2) {
-			if (carried.isEmpty() && !cur.isEmpty()) {
-				carried = cur.copyWithCount(cur.getMaxStackSize());
-			}
-			return;
-		}
-		if (carried.isEmpty()) {
-			if (cur.isEmpty()) {
-				return;
-			}
-			if (button == 1) {
-				carried = cur.split((cur.getCount() + 1) / 2);
-				setSlot(index, cur);
-			} else {
-				carried = cur;
-				setSlot(index, ItemStack.EMPTY);
-			}
-			return;
-		}
-		if (cur.isEmpty()) {
-			if (sl.mayPlace(carried)) {
-				int n = button == 1 ? 1 : Math.min(carried.getCount(), sl.getMaxStackSize(carried));
-				setSlot(index, carried.split(n));
-			}
-		} else if (ItemStack.isSameItemSameComponents(cur, carried)) {
-			int room = sl.getMaxStackSize(cur) - cur.getCount();
-			int n = Math.min(room, button == 1 ? 1 : carried.getCount());
-			if (n > 0) {
-				cur.grow(n);
-				carried.shrink(n);
-				setSlot(index, cur);
-			}
-		} else if (sl.mayPlace(carried) && carried.getCount() <= sl.getMaxStackSize(carried)) {
-			setSlot(index, carried);
-			carried = cur;
-		}
-		if (carried.isEmpty()) {
-			carried = ItemStack.EMPTY;
 		}
 	}
 
@@ -681,21 +903,6 @@ public abstract class BedrockCreativeScreen extends Screen {
 	}
 
 	@Override
-	public boolean mouseReleased(MouseButtonEvent event) {
-		draggingScroll = false;
-		return super.mouseReleased(event);
-	}
-
-	@Override
-	public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
-		if (draggingScroll) {
-			dragScroll(event.y());
-			return true;
-		}
-		return super.mouseDragged(event, dx, dy);
-	}
-
-	@Override
 	public boolean mouseScrolled(double mx, double my, double sx, double sy) {
 		if (in(mx, my, px, boxY, PAD + LEFT_W + GAP / 2, boxH) && sy != 0) {
 			scrollRow = Mth.clamp(scrollRow - (int) Math.signum(sy), 0, maxScroll());
@@ -715,49 +922,43 @@ public abstract class BedrockCreativeScreen extends Screen {
 			search.keyPressed(event);
 			return true;
 		}
-		double mx = mouseX;
-		double my = mouseY;
-		for (int i = 0; i < 9; i++) {
-			if (minecraft.options.keyHotbarSlots[i].matches(event)) {
-				int idx = cellIndexAt(mx, my);
-				PSlot ps = pslotAt(mx, my);
-				if (idx >= 0 && !cells.get(idx).isHeader()) {
-					ItemStack s = cells.get(idx).stack;
-					setSlot(36 + i, s.copyWithCount(s.getMaxStackSize()));
-					return true;
-				}
-				if (ps != null && ps.index != 36 + i) {
-					ItemStack a = slot(ps.index).getItem().copy();
-					ItemStack b = slot(36 + i).getItem().copy();
-					if ((b.isEmpty() || slot(ps.index).mayPlace(b))) {
-						setSlot(ps.index, b);
-						setSlot(36 + i, a);
-					}
-					return true;
-				}
-			}
-		}
-		if (minecraft.options.keyDrop.matches(event)) {
-			PSlot ps = pslotAt(mx, my);
-			if (ps != null && carried.isEmpty() && player.canDropItems()) {
-				ItemStack cur = slot(ps.index).getItem().copy();
-				if (!cur.isEmpty()) {
-					drop(cur.split(event.hasControlDown() ? cur.getCount() : 1));
-					setSlot(ps.index, cur);
-				}
-				return true;
-			}
-		}
-		if (minecraft.options.keyInventory.matches(event)) {
-			onClose();
-			return true;
-		}
 		if (event.key() == InputConstants.KEY_SLASH || (event.key() == InputConstants.KEY_F && event.hasControlDown())) {
 			setFocused(search);
 			search.setFocused(true);
 			return true;
 		}
-		return super.keyPressed(event);
+		// --- vanilla AbstractContainerScreen.keyPressed
+		if (super.keyPressed(event)) {
+			return true;
+		}
+		if (minecraft.options.keyInventory.matches(event)) {
+			onClose();
+			return true;
+		}
+		Target hovered = targetAt(mouseX, mouseY);
+		if (carried().isEmpty() && hovered != null) {
+			if (minecraft.options.keySwapOffhand.matches(event)) {
+				slotClicked(hovered, 0, 40, Click.SWAP);
+				return true;
+			}
+			for (int i = 0; i < 9; i++) {
+				if (minecraft.options.keyHotbarSlots[i].matches(event)) {
+					slotClicked(hovered, 0, i, Click.SWAP);
+					return true;
+				}
+			}
+		}
+		if (hovered != null && !itemAt(hovered).isEmpty()) {
+			if (minecraft.options.keyPickItem.matches(event)) {
+				slotClicked(hovered, 0, 0, Click.CLONE);
+				return true;
+			}
+			if (minecraft.options.keyDrop.matches(event)) {
+				slotClicked(hovered, 0, event.hasControlDown() ? 1 : 0, Click.THROW);
+				return true;
+			}
+		}
+		return false;
 	}
 
 	// ------------------------------------------------------------------ automated-test hooks (screen coordinates of UI parts)
@@ -784,6 +985,10 @@ public abstract class BedrockCreativeScreen extends Screen {
 		return null;
 	}
 
+	public int[] trashCenter() {
+		return new int[] {trashX + CELL / 2, trashY + CELL / 2};
+	}
+
 	public int[] toggleCenter() {
 		return new int[] {toggleX + toggleW / 2, toggleY + toggleH / 2};
 	}
@@ -806,7 +1011,7 @@ public abstract class BedrockCreativeScreen extends Screen {
 	}
 
 	public ItemStack carriedStack() {
-		return carried;
+		return carried();
 	}
 
 	public void selectCategoryForTest(Category c) {
@@ -960,6 +1165,14 @@ public abstract class BedrockCreativeScreen extends Screen {
 		// player items
 		for (PSlot p : pslots) {
 			ItemStack s = slot(p.index).getItem();
+			if (isQuickCrafting && quickCraftSlots.size() > 1 && quickCraftSlots.contains(p.index) && !carried().isEmpty()) {
+				// Like vanilla: preview what each slot will hold when the drag is released.
+				ItemStack c = carried();
+				int carry = s.isEmpty() ? 0 : s.getCount();
+				int maxSize = Math.min(c.getMaxStackSize(), slot(p.index).getMaxStackSize(c));
+				s = c.copyWithCount(Math.min(quickCraftPlaceCount(quickCraftSlots.size(), quickCraftingType, c) + carry, maxSize));
+				g.fill(p.x + 1, p.y + 1, p.x + CELL - 1, p.y + CELL - 1, 0x80FFFFFF);
+			}
 			if (!s.isEmpty()) {
 				g.item(s, p.x + 1, p.y + 1);
 				g.decorations(s, p.x + 1, p.y + 1);
@@ -1002,7 +1215,7 @@ public abstract class BedrockCreativeScreen extends Screen {
 				statusL = cell.group.name + " · " + cell.group.items.size() + " items";
 				statusR = open ? "Click to collapse" : "Click to expand";
 				statusRColor = TEXT_DIM;
-				if (carried.isEmpty()) {
+				if (carried().isEmpty()) {
 					g.tooltip(List.of(
 							Component.literal(cell.group.name).withStyle(ChatFormatting.YELLOW),
 							Component.literal(cell.group.items.size() + " items").withStyle(ChatFormatting.GRAY),
@@ -1011,7 +1224,7 @@ public abstract class BedrockCreativeScreen extends Screen {
 			} else {
 				statusL = cell.stack.getHoverName().getString();
 				statusR = Catalog.modName(cell.stack);
-				if (carried.isEmpty()) {
+				if (carried().isEmpty()) {
 					g.itemTooltip(cell.stack, mx, my);
 				}
 			}
@@ -1020,7 +1233,7 @@ public abstract class BedrockCreativeScreen extends Screen {
 			ItemStack s = slot(ps.index).getItem();
 			statusL = s.isEmpty() ? slotName(ps.index) : s.getHoverName().getString();
 			statusR = s.isEmpty() ? "" : Catalog.modName(s);
-			if (carried.isEmpty() && !s.isEmpty()) {
+			if (carried().isEmpty() && !s.isEmpty()) {
 				g.itemTooltip(s, mx, my);
 			}
 		} else if (overTrash(mx, my)) {
@@ -1028,7 +1241,7 @@ public abstract class BedrockCreativeScreen extends Screen {
 			statusL = "Destroy item";
 			statusR = "Shift-click: clear all";
 			statusRColor = TEXT_DIM;
-			if (carried.isEmpty()) {
+			if (carried().isEmpty()) {
 				g.tooltip(List.of(Component.translatable("inventory.binSlot"),
 						Component.literal("Shift-click to clear inventory").withStyle(ChatFormatting.GRAY)), mx, my);
 			}
@@ -1059,10 +1272,16 @@ public abstract class BedrockCreativeScreen extends Screen {
 			g.text(statusR, boxX + boxW - BOX_PAD - 1 - font.width(statusR), statusY + 4, statusRColor, false);
 		}
 
-		if (!carried.isEmpty()) {
+		if (!carried().isEmpty()) {
 			g.nextLayer();
-			g.item(carried, mx - 8, my - 8);
-			g.decorations(carried, mx - 8, my - 8);
+			ItemStack shown = carried();
+			if (isQuickCrafting && quickCraftSlots.size() > 1) {
+				shown = shown.copyWithCount(quickCraftingRemainder); // what's left on the cursor while dragging
+			}
+			if (!shown.isEmpty()) {
+				g.item(shown, mx - 8, my - 8);
+				g.decorations(shown, mx - 8, my - 8);
+			}
 		}
 	}
 

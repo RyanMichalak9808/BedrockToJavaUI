@@ -17,6 +17,10 @@ public interface Platform {
 	/** Opens the Bedrock-style creative inventory. */
 	void openBedrockCreative();
 
+	/** Runs vanilla's own container click logic ({@code AbstractContainerMenu.clicked}). */
+	void menuClick(net.minecraft.world.inventory.AbstractContainerMenu menu, int slot, int button, Click click,
+			net.minecraft.world.entity.player.Player player);
+
 	/** Shows a short message above the hotbar. */
 	void overlayMessage(net.minecraft.client.player.LocalPlayer player, net.minecraft.network.chat.Component message);
 

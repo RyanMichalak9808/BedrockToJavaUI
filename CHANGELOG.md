@@ -2,6 +2,14 @@
 
 Versions follow pride versioning (PROUD.DEFAULT.SHAME). All versions work on Minecraft **1.21.11** and **26.3** from a single jar. They need Fabric Loader and Fabric API.
 
+## 1.1.1
+### Fixed
+- Clicks now behave exactly like Java's creative menu:
+  - **26.3 mouse buttons:** left-click acted as a right-click, and right-click did nothing, because 26.3 numbers its mouse buttons differently. Each version's own numbering is now used.
+  - **Item list:** the clicks follow Java's creative rules. Left-click gives one item (click again for more), right-click removes one, shift-click or middle-click gives a full stack, and clicking a different item while holding one deletes it.
+  - **Your inventory:** clicks now run Minecraft's own inventory code, which adds drag-to-split (left-drag evenly, right-drag one per slot), double-click to collect a stack, and F to swap with the offhand. Number keys, Q and middle-click also now work as in Java.
+- Shift-clicking armor or a shield in your inventory still equips it, now using Java's own rules. Shift-clicking it in the item list gives a full stack on your cursor, as in Java.
+
 ## 1.1.0
 ### Added
 - **No Flight Drift** switch. While flying in creative or spectator, letting go of the movement keys stops you on the spot instead of gliding to a halt. Releasing jump or sneak stops vertical movement the same way.

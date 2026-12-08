@@ -67,4 +67,10 @@ public final class Init implements Platform {
 	public void overlayMessage(net.minecraft.client.player.LocalPlayer player, Component message) {
 		player.displayClientMessage(message, true);
 	}
+
+	@Override
+	public void menuClick(net.minecraft.world.inventory.AbstractContainerMenu menu, int slot, int button,
+			dev.bedrockcreative.v1_21_11.core.Click click, Player player) {
+		menu.clicked(slot, button, net.minecraft.world.inventory.ClickType.valueOf(click.name()), player);
+	}
 }

@@ -39,7 +39,7 @@ def gametestJar = tasks.register("gametestJar", Jar) {
 
 tasks.register("prodGameTest", net.fabricmc.loom.task.prod.ClientProductionRunTask) {
 	mods.from(configurations.prodMods)
-	mods.from(file("../dist/bedrockcreative-1.1.0+mc1.21.11-26.3.jar"))
+	mods.from(file("../dist/bedrockcreative-1.1.1+mc1.21.11-26.3.jar"))
 	mods.from(gametestJar)
 	jvmArgs.add("-Dfabric.client.gametest")
 	runDir = layout.projectDirectory.dir("build/prodrun")

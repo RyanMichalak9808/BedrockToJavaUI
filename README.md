@@ -1,7 +1,7 @@
 # Bedrock Creative Inventory (Fabric, Minecraft 1.21.11 + 26.3)
 
 Replaces the Java Edition creative inventory with a Bedrock Edition style menu.
-One jar, `dist/bedrockcreative-1.1.0+mc1.21.11-26.3.jar`, works on both versions.
+One jar, `dist/bedrockcreative-1.1.1+mc1.21.11-26.3.jar`, works on both versions.
 
 ![screenshot](dist/screenshot-26.3.png)
 
@@ -22,8 +22,10 @@ One jar, `dist/bedrockcreative-1.1.0+mc1.21.11-26.3.jar`, works on both versions
 - **No Flight Drift** switch (press **N**, rebindable in Controls): while flying, letting go of the movement keys stops you instantly instead of gliding. Saved as `noFlightDrift` in the config.
 - Bedrock-style details: a title bar with a close button, tabs that connect to the content area, a category header with group and item counts, a status bar naming the hovered item and its mod, armor/shield slot icons, a highlight on the selected hotbar slot, and the player's name under the preview.
 - Armor, offhand, player preview, 27-slot inventory, hotbar and a trash slot in one view.
-- Left-click: full stack · right-click: one item · middle-click: full stack · shift-click: send straight to inventory
-- Number keys put the hovered item in that hotbar slot. Q drops from inventory slots. Shift-click the trash slot to clear your inventory.
+- **Clicks work exactly like Java's creative menu:**
+  - **Item list:** left-click takes one item and clicking again adds one; right-click removes one; shift-click or middle-click gives a full stack; Q drops one (Ctrl+Q drops a stack).
+  - **Your inventory:** it runs Minecraft's own inventory click logic, so drag to spread items (left-drag splits evenly, right-drag places one each), double-click to collect a stack, and shift-click to move items or equip armor and shields.
+  - **Keys:** number keys swap with the hotbar, F swaps with the offhand, and middle-click copies a stack. Shift-click the trash slot to clear your inventory.
 - The **Java** button switches to the vanilla creative menu, and the **B** button there switches back. The choice is saved in `config/bedrockcreative.properties`.
 
 ## Building
