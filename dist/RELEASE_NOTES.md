@@ -41,4 +41,4 @@ The mod only needs to be on your game, not the server, and works on any server. 
 - **Java** button to switch to the vanilla creative menu, and **B** button there to switch back. The choice is saved in `config/bedrockcreative.properties`.
 
 ### Tested
-Automated in-game tests ran against this exact jar in production launches of both 1.21.11 and 26.3 (14/14 checks passed on each). They cover opening the menu, groups, taking items (verified on the server), tag grouping of modded items, search and the Java/Bedrock switch.
+Automated in-game tests ran against this exact jar in production launches of 1.21.11, 26.2 and 26.3 (31/31 checks passed on each). They cover opening the menu, groups, Java-style clicks and drags (verified on the server), equipping armor, tag grouping of modded items, search, the flight-drift switch and the Java/Bedrock switch.
