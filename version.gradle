@@ -1,0 +1,124 @@
+// Shared build script for every Minecraft version in versions/.
+def mc = project.minecraft_version
+def pkg = 'v' + mc.replace('.', '_')
+def jdk = project.java_version as int
+def obfuscated = mc.startsWith('1.')   // 26.x ships with readable names, 1.x must be remapped
+def ownHarness = obfuscated && mc != '1.21.11'  // older versions use the test harness in src/gametest
+
+apply plugin: obfuscated ? 'net.fabricmc.fabric-loom-remap' : 'net.fabricmc.fabric-loom'
+base { archivesName = "bedrockcreative-$mc" }
+
+configurations { prodMods { transitive = false } }
+dependencies {
+	minecraft "com.mojang:minecraft:$mc"
+	if (obfuscated) mappings loom.officialMojangMappings()
+	add(obfuscated ? 'modImplementation' : 'implementation', "net.fabricmc:fabric-loader:${rootProject.loader_version}")
+	add(obfuscated ? 'modImplementation' : 'implementation', "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}")
+	// -Pfapi1.21.1=... / -Pgtapi26.1.2=... swap in the API builds of a neighbouring game version.
+	prodMods "net.fabricmc.fabric-api:fabric-api:${project.findProperty("fapi$mc") ?: project.fabric_api_version}"
+	if (!ownHarness) prodMods "net.fabricmc.fabric-api:fabric-client-gametest-api-v1:${project.findProperty("gtapi$mc") ?: project.gametest_api_version}"
+}
+
+// ---- Source preprocessor: "//? if >=1.21.9 {" ... "//? } else {" ... "//? }" keeps only the lines
+// for this Minecraft version, and a few renamed classes are translated. See README "Building".
+def num = { String v -> v.split(/\./).collect { it as int } }
+def cmp = { String a, String b ->
+	def x = num(a), y = num(b)
+	for (int i = 0; i < 3; i++) { int c = (x[i] ?: 0) <=> (y[i] ?: 0); if (c) return c }
+	return 0
+}
+def test = { String cond ->
+	cond.split('&&').every {
+		def m = it.trim() =~ /^(>=|<=|<|>|==)\s*([\d.]+)$/
+		if (!m.matches()) throw new GradleException("Bad condition: $cond")
+		int c = cmp(mc, m[0][2])
+		switch (m[0][1]) { case '>=': return c >= 0; case '<=': return c <= 0; case '<': return c < 0; case '>': return c > 0; default: return c == 0 }
+	}
+}
+def preprocess = { String text ->
+	def out = [], stack = []   // each entry: [active, anyBranchTaken]
+	text.readLines().each { line ->
+		def t = line.trim()
+		if (t.startsWith('//? if ')) {
+			boolean ok = test(t.substring(7).replace('{', '').trim()); stack << [ok, ok]
+		} else if (t.startsWith('//? } else if ')) {
+			def e = stack.last(); boolean ok = !e[1] && test(t.substring(14).replace('{', '').trim()); e[0] = ok; e[1] = e[1] || ok
+		} else if (t == '//? } else {') {
+			def e = stack.last(); e[0] = !e[1]; e[1] = true
+		} else if (t == '//? }') {
+			stack.removeLast()
+		} else if (stack.every { it[0] }) {
+			out << line
+		}
+	}
+	if (stack) throw new GradleException('Unclosed //? if')
+	def s = out.join('\n') + '\n'
+	s = s.replace('dev.bedrockcreative.ver', "dev.bedrockcreative.$pkg")
+	s = s.replaceAll(/\bCTX\b/, ownHarness ? 'Ctx' : 'ClientGameTestContext').replaceAll(/\bSP\b/, ownHarness ? 'World' : 'TestSingleplayerContext')
+	if (cmp(mc, '1.21') < 0) {
+		s = s.replaceAll(/\bIdentifier\.(fromNamespaceAndPath|withDefaultNamespace|parse)\(/, 'new Identifier(')
+	}
+	if (cmp(mc, '1.21.11') < 0) s = s.replaceAll(/\bIdentifier\b/, 'ResourceLocation')
+	return s
+}
+def genTask = { String name, File from, String to ->
+	tasks.register(name) {
+		def outDir = layout.buildDirectory.dir(to).get().asFile
+		inputs.dir(from); inputs.file(rootProject.file('version.gradle')); outputs.dir(outDir)
+		doLast {
+			delete outDir
+			fileTree(from).visit { f ->
+				if (f.directory) return
+				def target = new File(outDir, f.path.replace('dev/bedrockcreative/ver/', "dev/bedrockcreative/$pkg/"))
+				def text = preprocess(f.file.getText('UTF-8'))
+				if (text.trim()) { target.parentFile.mkdirs(); target.setText(text, 'UTF-8') }
+			}
+		}
+	}
+}
+def genMain = genTask('genMain', rootProject.file('src/mod/java'), 'generated/main')
+def genTest = genTask('genTest', rootProject.file('src/gametest/java'), 'generated/gametest')
+
+if (ownHarness) {
+	sourceSets { gametest { compileClasspath += main.compileClasspath + main.output; runtimeClasspath += main.runtimeClasspath + main.output } }
+} else {
+	fabricApi { configureTests { createSourceSet = true; modId = 'bedrockcreative-test'; enableGameTests = false; enableClientGameTests = true; eula = true } }
+}
+sourceSets.main.java.srcDirs = [genMain, rootProject.file('src/shared/java')]
+sourceSets.main.resources.srcDirs = [rootProject.file('src/shared/resources')]
+sourceSets.gametest.java.srcDirs = [genTest]
+sourceSets.gametest.resources.srcDirs = [rootProject.file('src/gametest/resources')]
+
+tasks.withType(JavaCompile).configureEach { options.release = jdk; options.encoding = 'UTF-8' }
+java { sourceCompatibility = JavaVersion.toVersion(jdk); targetCompatibility = JavaVersion.toVersion(jdk) }
+tasks.withType(ProcessResources).configureEach {
+	inputs.property 'version', rootProject.version
+	filesMatching('fabric.mod.json') { expand version: rootProject.version }
+}
+
+// ---- Release-jar test: runs the merged jar from releases/ in a normal (non-dev) game launch.
+def testJar = tasks.register('gametestJar', Jar) { from sourceSets.gametest.output; archiveClassifier = 'gametest' }
+if (obfuscated) {
+	testJar = tasks.register('remapGametestJar', net.fabricmc.loom.task.RemapJarTask) {
+		dependsOn 'gametestJar', 'classes'
+		inputFile = tasks.named('gametestJar').flatMap { it.archiveFile }
+		archiveClassifier = 'gametest-prod'
+		addNestedDependencies = false
+		// The test calls inherited Minecraft members through the mod's own classes.
+		classpath.from(sourceSets.main.output)
+	}
+}
+tasks.register('prodGameTest', net.fabricmc.loom.task.prod.ClientProductionRunTask) {
+	mods.from(configurations.prodMods)
+	mods.from(rootProject.fileTree('releases') { include "bedrockcreative-${rootProject.version}+*.jar" })
+	mods.from(testJar)
+	jvmArgs.add(ownHarness ? '-Dbedrockcreative.test=true' : '-Dfabric.client.gametest')
+	jvmArgs.add('-Dbedrockcreative.testShots=' + file('build/shots'))
+	// All versions share one assets folder, so finish every download before starting a game.
+	mustRunAfter rootProject.subprojects.collect { "${it.path}:downloadAssets" }
+	useXVFB = true
+	// -Pon1.21.1=1.21 runs this version's test on a neighbouring game version.
+	if (project.hasProperty("on$mc")) minecraftVersion = project.property("on$mc")
+	javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(jdk < 25 ? 21 : 25) }
+	runDir = layout.projectDirectory.dir('build/prodrun')
+}

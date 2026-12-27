@@ -1,6 +1,13 @@
 # Changelog
 
-Versions follow pride versioning (PROUD.DEFAULT.SHAME). Versions up to 1.1.1 work on Minecraft **1.21.11** and **26.3**; from 1.2.0 the same single jar also works on **26.2**. They need Fabric Loader and Fabric API.
+Versions follow pride versioning (PROUD.DEFAULT.SHAME). Versions up to 1.1.1 work on Minecraft **1.21.11** and **26.3**; 1.2.0 also works on **26.2**; from 1.3.0 one jar works on every version from **1.20** to **26.4.1**. They need Fabric Loader and Fabric API.
+
+## 1.3.0
+### Added
+- **Support for every Minecraft version from 1.20 to 26.4.1**, all from the same jar: 1.20 to 1.20.6, 1.21 to 1.21.11, 26.1 to 26.1.2, 26.2, 26.3, 26.4 and 26.4.1. Each one was tested in the real game.
+
+### Fixed
+- Strange group names with mods like TaCZ, which store many things in a single item. Their groups now follow the mod's own creative tabs and use the tabs' names (Scopes, Muzzles, Pistols, ...), and raw code names such as `item.tacz.attachment` are no longer used for groups.
 
 ## 1.2.0
 ### Added

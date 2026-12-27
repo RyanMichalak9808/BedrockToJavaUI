@@ -3,7 +3,7 @@
 
 All artwork here is original (no Mojang files are used or traced). Run it after changing a
 design; it writes PNGs (plus nine-slice .mcmeta files) into
-shared/resources/assets/bedrockcreative/textures/gui/sprites/.
+src/shared/resources/assets/bedrockcreative/textures/gui/sprites/.
 
     python3 tools/gen_textures.py [--preview out.png]
 """
@@ -14,7 +14,7 @@ import sys
 from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, "shared", "resources", "assets", "bedrockcreative", "textures", "gui", "sprites")
+OUT = os.path.join(ROOT, "src", "shared", "resources", "assets", "bedrockcreative", "textures", "gui", "sprites")
 
 # Soft, low-glare palette: neutral greys with a faint cool tint, no pure white or black.
 OUTLINE = (34, 35, 38)

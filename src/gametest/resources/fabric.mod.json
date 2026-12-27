@@ -1,0 +1,11 @@
+{
+	"schemaVersion": 1,
+	"id": "bedrockcreative-test",
+	"version": "1.0.0",
+	"environment": "*",
+	"entrypoints": {
+		"client": ["dev.bedrockcreative.test.HarnessEntry"],
+		"main": ["dev.bedrockcreative.test.TestContent"],
+		"fabric-client-gametest": ["dev.bedrockcreative.test.BedrockCreativeGameTest"]
+	}
+}

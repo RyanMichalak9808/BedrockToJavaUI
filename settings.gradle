@@ -1,0 +1,14 @@
+pluginManagement {
+	repositories {
+		maven { name = 'Fabric'; url = 'https://maven.fabricmc.net/' }
+		mavenCentral()
+		gradlePluginPortal()
+	}
+}
+rootProject.name = 'bedrockcreative'
+// Every folder in versions/ is one Minecraft version, built from the same source in src/.
+file('versions').listFiles().findAll { new File(it, 'gradle.properties').exists() }.each {
+	include it.name
+	project(":${it.name}").projectDir = it
+	project(":${it.name}").buildFileName = '../../version.gradle'
+}
