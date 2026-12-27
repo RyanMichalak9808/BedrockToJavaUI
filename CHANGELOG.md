@@ -1,6 +1,11 @@
 # Changelog
 
-Versions follow pride versioning (PROUD.DEFAULT.SHAME). All versions work on Minecraft **1.21.11** and **26.3** from a single jar. They need Fabric Loader and Fabric API.
+Versions follow pride versioning (PROUD.DEFAULT.SHAME). Versions up to 1.1.1 work on Minecraft **1.21.11** and **26.3**; from 1.2.0 the same single jar also works on **26.2**. They need Fabric Loader and Fabric API.
+
+## 1.2.0
+### Added
+- **Minecraft 26.2 support.** The one jar now works on 1.21.11, 26.2 and 26.3, and picks the right code for your version at startup. Everything works the same on 26.2: tested with the same 31 in-game checks.
+- Release jars now live in the `releases/` folder, newest and older versions alike.
 
 ## 1.1.1
 ### Fixed

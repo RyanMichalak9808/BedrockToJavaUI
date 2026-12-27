@@ -1,4 +1,7 @@
-Bedrock Edition style creative inventory for Fabric. **One jar works on both Minecraft 1.21.11 and 26.3.** It picks the right implementation at startup.
+Bedrock Edition style creative inventory for Fabric. **One jar works on Minecraft 1.21.11, 26.2 and 26.3.** It picks the right implementation at startup.
+
+### New in 1.2.0
+- Minecraft 26.2 support. The same jar works on 1.21.11, 26.2 and 26.3.
 
 ### New in 1.1.1
 - Fixed clicks so they behave exactly like Java's creative menu. On 26.3, left-click acted as a right-click.
@@ -23,11 +26,11 @@ Bedrock Edition style creative inventory for Fabric. **One jar works on both Min
 - New search field look; right-click it to clear it
 
 ### Install
-1. Install [Fabric Loader](https://fabricmc.net/use/) for Minecraft **1.21.11** or **26.3**.
+1. Install [Fabric Loader](https://fabricmc.net/use/) for Minecraft **1.21.11**, **26.2** or **26.3**.
 2. Put **Fabric API** for that version in your `mods` folder.
-3. Put `bedrockcreative-1.1.1+mc1.21.11-26.3.jar` in the same `mods` folder.
+3. Put `bedrockcreative-1.2.0+mc1.21.11-26.2-26.3.jar` in the same `mods` folder.
 
-The mod only needs to be on your game, not the server, and works on any server. 1.21.11 needs Java 21+, and 26.3 needs Java 25+ (the game's own requirements).
+The mod only needs to be on your game, not the server, and works on any server. 1.21.11 needs Java 21+, and 26.2 and 26.3 need Java 25+ (the game's own requirements).
 
 ### Features
 - Bedrock's categories (Construction, Equipment, Items, Nature) plus a Search tab.

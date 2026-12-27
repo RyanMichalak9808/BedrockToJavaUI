@@ -8,7 +8,7 @@ import net.fabricmc.loader.api.FabricLoader;
 
 /**
  * Version-agnostic entrypoint. The jar carries one implementation per supported Minecraft
- * version; this picks the right one at runtime so the same file works on 1.21.11 and 26.3.
+ * version; this picks the right one at runtime so the same file works on 1.21.11, 26.2 and 26.3.
  */
 public final class BedrockCreativeClient implements ClientModInitializer {
 	public static final String MOD_ID = "bedrockcreative";
@@ -23,6 +23,8 @@ public final class BedrockCreativeClient implements ClientModInitializer {
 		String impl;
 		if (mc.startsWith("1.21")) {
 			impl = "dev.bedrockcreative.v1_21_11.Init";
+		} else if (mc.startsWith("26.2")) {
+			impl = "dev.bedrockcreative.v26_2.Init";
 		} else if (mc.startsWith("26.")) {
 			impl = "dev.bedrockcreative.v26_3.Init";
 		} else {

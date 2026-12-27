@@ -1,7 +1,7 @@
-# Bedrock Creative Inventory (Fabric, Minecraft 1.21.11 + 26.3)
+# Bedrock Creative Inventory (Fabric, Minecraft 1.21.11, 26.2 and 26.3)
 
 Replaces the Java Edition creative inventory with a Bedrock Edition style menu.
-One jar, `dist/bedrockcreative-1.1.1+mc1.21.11-26.3.jar`, works on both versions.
+One jar works on all three versions. Download the newest one from the [`releases/`](releases) folder: `releases/bedrockcreative-1.2.0+mc1.21.11-26.2-26.3.jar`. Older versions are kept there too.
 
 ![screenshot](dist/screenshot-26.3.png)
 
@@ -30,9 +30,9 @@ One jar, `dist/bedrockcreative-1.1.1+mc1.21.11-26.3.jar`, works on both versions
 
 ## Building
 Needs JDK 25. Run `./build.sh`.
-- `v1_21_11/` and `v26_3/` are thin per-version layers (rendering and screen API differences).
+- `v1_21_11/`, `v26_2/` and `v26_3/` are thin per-version layers (rendering and screen API differences).
 - `shared/resources/` holds the textures; run `python3 tools/gen_textures.py` to redraw them after editing the designs.
-- `core/` holds the shared UI logic. It's compiled into each version's package, and the two halves are merged into one jar.
+- `core/` holds the shared UI logic. It's compiled into each version's package, and the parts are merged into one jar in `releases/`.
 - `./gradlew runClientGameTest` (dev) and `./gradlew prodGameTest` (merged jar, production launch) in either version folder run the automated in-game test. Use `xvfb-run` on a headless machine.
 
 ## Versioning
